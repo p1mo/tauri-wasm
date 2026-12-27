@@ -1,0 +1,75 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>tauri-wasm</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #120e0c;
+        --card: #1c1613;
+        --line: #3a2d26;
+        --text: #f6efe6;
+        --muted: #cbbba8;
+        --accent: #e36a2e;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font: 15px/1.45 "IBM Plex Sans", "Segoe UI", sans-serif;
+      }
+      .app { padding: 28px 32px 48px; }
+      .top h1 { margin: 0; font-size: 28px; letter-spacing: -0.03em; }
+      .top p { margin: 6px 0 0; color: var(--muted); max-width: 62ch; }
+      .top-row {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 22px;
+      }
+      .run-safe { margin-top: 4px; white-space: nowrap; }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+        gap: 14px;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 14px 14px 12px;
+        min-height: 168px;
+      }
+      .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      h2 { margin: 0; font-size: 16px; }
+      button {
+        background: var(--accent);
+        color: #1a100c;
+        border: 0;
+        border-radius: 999px;
+        padding: 6px 14px;
+        font-weight: 650;
+        cursor: pointer;
+      }
+      .devices { margin: 8px 0 0; color: #ffd7bf; font-size: 12px; }
+      .note { margin: 4px 0 8px; color: var(--muted); font-size: 13px; }
+      pre {
+        margin: 0;
+        white-space: pre-wrap;
+        word-break: break-word;
+        font: 12px/1.4 "IBM Plex Mono", ui-monospace, monospace;
+        color: #efe4d6;
+      }
+    </style>
+  </head>
+  <body>
+    <script type="module">
+      import init from "./app.js";
+      await init();
+    </script>
+  </body>
+</html>

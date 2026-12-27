@@ -1,0 +1,45 @@
+{
+  "identifier": "example",
+  "description": "The example window may call every API.",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-set-title",
+    "fs:default",
+    "fs:allow-app-write-recursive",
+    "fs:allow-appdata-write-recursive",
+    "fs:allow-applocaldata-write-recursive",
+    "store:default",
+    "http:default",
+    {
+      "identifier": "http:default",
+      "allow": ["http://127.0.0.1:17321/*", "https://example.com/*"]
+    },
+    "shell:default",
+    {
+      "identifier": "shell:allow-execute",
+      "allow": [{ "name": "echo", "cmd": "/usr/bin/echo", "args": true }]
+    },
+    "os:default",
+    "process:default",
+    "log:default",
+    "clipboard-manager:default",
+    "dialog:default",
+    "notification:default",
+    "opener:default",
+    "sql:default",
+    "upload:default",
+    "websocket:default",
+    "stronghold:default",
+    "autostart:default",
+    "global-shortcut:default",
+    "deep-link:default",
+    "cli:default",
+    "positioner:default",
+    "window-state:default",
+    "updater:default",
+    "geolocation:default",
+    "biometric:default",
+    "haptics:default"
+  ]
+}
