@@ -1,7 +1,5 @@
 mod server;
 
-use tauri::Manager;
-
 /// The webview calls this once the suite has finished. The process then exits.
 #[tauri::command]
 fn finish(app: tauri::AppHandle, ok: bool, lines: Vec<String>) {
