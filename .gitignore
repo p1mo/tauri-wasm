@@ -7,3 +7,6 @@ e2e/dist
 e2e/src-tauri/target
 e2e/src-tauri/gen
 e2e/e2e-report.txt
+examples/sycamore/dist
+examples/sycamore/src-tauri/target
+examples/sycamore/src-tauri/gen
