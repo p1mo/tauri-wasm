@@ -1,164 +1,50 @@
-//! 
-//! Version: **global-shortcut-v2.0.0-rc.0**
-//! 
-//! link to plugin: [tauri-plugin-global-shortcut](https://github.com/tauri-apps/plugins-workspace/tree/v2/plugins/global-shortcut)
-//!
+//! Pure Rust bindings. Commands match the Tauri v2 plugin guest API
+//! (plugins-workspace `v2`, Tauri 2.13). No JavaScript is bundled.
 
-use crate::js::console;
-use futures::{channel::mpsc, Stream, StreamExt};
-use wasm_bindgen::{prelude::Closure, JsValue};
+use serde::Serialize;
+use serde_json::Value;
 
-/// Determines whether the given shortcut is registered by this application or not.
-///
-/// # Example
-///
-/// ```rust,no_run
-/// use tauri_sys::global_shortcut::is_registered;
-///
-/// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
-/// let registered = is_registered("CommandOrControl+P").await?;
-/// # Ok(())
-/// # }
-/// ```
+use crate::ipc::Channel;
+
+pub async fn register<F>(shortcuts: &[&str], mut handler: F) -> crate::Result<()>
+where
+    F: FnMut(Value) + 'static,
+{
+    let channel = Channel::new(move |event| handler(event))?;
+    #[derive(Serialize)]
+    struct Args<'a> {
+        shortcuts: &'a [&'a str],
+        handler: &'a str,
+    }
+    let result = crate::ipc::invoke_void(
+        "plugin:global-shortcut|register",
+        &Args {
+            shortcuts,
+            handler: channel.token(),
+        },
+    )
+    .await;
+    std::mem::forget(channel);
+    result
+}
+pub async fn unregister(shortcuts: &[&str]) -> crate::Result<()> {
+    #[derive(Serialize)]
+    struct Args<'a> {
+        shortcuts: &'a [&'a str],
+    }
+    crate::ipc::invoke_void("plugin:global-shortcut|unregister", &Args { shortcuts }).await
+}
+pub async fn unregister_all() -> crate::Result<()> {
+    crate::ipc::invoke_void(
+        "plugin:global-shortcut|unregister_all",
+        &serde_json::json!({}),
+    )
+    .await
+}
 pub async fn is_registered(shortcut: &str) -> crate::Result<bool> {
-    let raw = inner::isRegistered(shortcut).await?;
-
-    Ok(serde_wasm_bindgen::from_value(raw)?)
-}
-
-/// Register a global shortcut.
-///
-/// The returned Future will automatically clean up it's underlying event listener when dropped, so no manual unlisten function needs to be called.
-///
-/// # Examples
-///
-/// ```rust,no_run
-/// use tauri_sys::global_shortcut::register;
-/// use web_sys::console;
-///
-/// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
-/// let events = register("CommandOrControl+Shift+C").await?;
-///
-/// while let Some(_) in events.next().await {
-///     console::log_1(&"Shortcut triggered".into());
-/// }
-/// # Ok(())
-/// # }
-/// ```
-pub async fn register(shortcut: &str) -> crate::Result<impl Stream<Item = ()>> {
-    let (tx, rx) = mpsc::unbounded();
-
-    let closure = Closure::<dyn FnMut(JsValue)>::new(move |_| {
-        let _ = tx.unbounded_send(());
-    });
-    inner::register(shortcut, &closure).await?;
-    closure.forget();
-
-    Ok(Listen {
-        shortcut: JsValue::from_str(shortcut),
-        rx,
-    })
-}
-
-struct Listen<T> {
-    pub shortcut: JsValue,
-    pub rx: mpsc::UnboundedReceiver<T>,
-}
-
-impl<T> Drop for Listen<T> {
-    fn drop(&mut self) {
-        console::log(format!("Unregistering shortcut {:?}", self.shortcut).as_str());
-        inner::unregister(self.shortcut.clone());
+    #[derive(Serialize)]
+    struct Args<'a> {
+        shortcut: &'a str,
     }
-}
-
-impl<T> Stream for Listen<T> {
-    type Item = T;
-
-    fn poll_next(
-        mut self: std::pin::Pin<&mut Self>,
-        cx: &mut std::task::Context<'_>,
-    ) -> std::task::Poll<Option<Self::Item>> {
-        self.rx.poll_next_unpin(cx)
-    }
-}
-
-/// Register a collection of global shortcuts.
-///
-/// # Example
-///
-/// ```rust,no_run
-/// use tauri_sys::global_shortcut::register;
-/// use web_sys::console;
-///
-/// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
-/// let events = register_all(["CommandOrControl+Shift+C", "Ctrl+Alt+F12"]).await?;
-///
-/// while let Some(shortcut) in events.next().await {
-///     console::log_1(&format!("Shortcut {} triggered", shortcut).into());
-/// }
-/// # Ok(())
-/// # }
-/// ```
-// pub async fn register_all<I>(shortcuts: impl IntoIterator<Item = &str>) -> crate::Result<impl Stream<Item = String>>
-// {
-//     let shortcuts: Array = shortcuts.into_iter().map(JsValue::from_str).collect();
-//     let (tx, rx) = mpsc::unbounded::<String>();
-
-//     let closure = Closure::<dyn FnMut(JsValue)>::new(move |raw| {
-//         let _ = tx.unbounded_send(serde_wasm_bindgen::from_value(raw).unwrap());
-//     });
-//     inner::registerAll(shortcuts.clone(), &closure).await?;
-//     closure.forget();
-
-//     Ok(ListenAll { shortcuts, rx })
-// }
-
-// struct ListenAll<T> {
-//     pub shortcuts: js_sys::Array,
-//     pub rx: mpsc::UnboundedReceiver<T>,
-// }
-
-// impl<T> Drop for ListenAll<T> {
-//     fn drop(&mut self) {
-//         for shortcut in self.shortcuts.iter() {
-//             inner::unregister(shortcut);
-//         }
-//     }
-// }
-
-// impl<T> Stream for ListenAll<T> {
-//     type Item = T;
-
-//     fn poll_next(
-//         mut self: std::pin::Pin<&mut Self>,
-//         cx: &mut std::task::Context<'_>,
-//     ) -> std::task::Poll<Option<Self::Item>> {
-//         self.rx.poll_next_unpin(cx)
-//     }
-// }
-
-mod inner {
-    // use js_sys::Array;
-    use wasm_bindgen::{
-        prelude::{wasm_bindgen, Closure},
-        JsValue,
-    };
-
-    #[wasm_bindgen(module = "/src/scripts/plugins/global-shortcut.js")]
-    extern "C" {
-        #[wasm_bindgen(catch)]
-        pub async fn isRegistered(shortcut: &str) -> Result<JsValue, JsValue>;
-        #[wasm_bindgen(catch)]
-        pub async fn register(
-            shortcut: &str,
-            handler: &Closure<dyn FnMut(JsValue)>,
-        ) -> Result<(), JsValue>;
-        // #[wasm_bindgen(catch)]
-        // pub async fn registerAll(
-        //     shortcuts: Array,
-        //     handler: &Closure<dyn FnMut(JsValue)>,
-        // ) -> Result<(), JsValue>;
-        pub fn unregister(shortcut: JsValue);
-    }
+    crate::ipc::invoke("plugin:global-shortcut|is_registered", &Args { shortcut }).await
 }

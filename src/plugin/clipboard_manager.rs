@@ -1,50 +1,51 @@
-//! 
-//! Version: **clipboard-manager-v2.1.0-rc.0**
-//! 
-//! link to plugin: [tauri-plugin-clipboard-manager](https://github.com/tauri-apps/plugins-workspace/tree/v2/plugins/clipboard-manager)
-//!
+//! Pure Rust bindings. Commands match the Tauri v2 plugin guest API
+//! (plugins-workspace `v2`, Tauri 2.13). No JavaScript is bundled.
 
-/// Gets the clipboard content as plain text.
-///
-/// # Example
-///
-/// ```rust,no_run
-/// use tauri_wasm::plugin::clipboard;
-///
-/// let clipboard_text = clipboard::read_text().await;
-/// ```
-/// 
-#[inline(always)]
-pub async fn read_text() -> crate::Result<String> {
-    let js_val = inner::readText().await?;
+use serde::Serialize;
 
-    Ok(serde_wasm_bindgen::from_value(js_val)?)
-}
-
-/// Writes plain text to the clipboard.
-///
-/// # Example
-///
-/// ```rust,no_run
-/// use tauri_wasm::plugin::clipboard;
-///
-/// clipboard::write_text("Tauri is awesome!").await;
-/// assert_eq!(clipboard::read_text().await, "Tauri is awesome!");
-/// ```
-///
-#[inline(always)]
-pub async fn write_text(text: &str) -> crate::Result<()> {
-    Ok(inner::writeText(text).await?)
-}
-
-mod inner {
-    use wasm_bindgen::{prelude::wasm_bindgen, JsValue};
-
-    #[wasm_bindgen(module = "/src/scripts/plugins/clipboard-manager.js")]
-    extern "C" {
-        #[wasm_bindgen(catch)]
-        pub async fn readText() -> Result<JsValue, JsValue>;
-        #[wasm_bindgen(catch)]
-        pub async fn writeText(text: &str) -> Result<(), JsValue>;
+pub async fn write_text(text: &str, label: Option<&str>) -> crate::Result<()> {
+    #[derive(Serialize)]
+    struct Args<'a> {
+        text: &'a str,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        label: Option<&'a str>,
     }
+    crate::ipc::invoke_void("plugin:clipboard-manager|write_text", &Args { text, label }).await
+}
+pub async fn read_text() -> crate::Result<String> {
+    crate::ipc::invoke_args("plugin:clipboard-manager|read_text").await
+}
+pub async fn write_image(rid: u32) -> crate::Result<()> {
+    #[derive(Serialize)]
+    struct Args {
+        image: u32,
+    }
+    crate::ipc::invoke_void("plugin:clipboard-manager|write_image", &Args { image: rid }).await
+}
+pub async fn read_image() -> crate::Result<u32> {
+    let rid: f64 = crate::ipc::invoke_args("plugin:clipboard-manager|read_image").await?;
+    Ok(rid as u32)
+}
+pub async fn write_html(html: &str, alt_text: Option<&str>) -> crate::Result<()> {
+    #[derive(Serialize)]
+    struct Args<'a> {
+        html: &'a str,
+        #[serde(rename = "altText", skip_serializing_if = "Option::is_none")]
+        alt_text: Option<&'a str>,
+    }
+    crate::ipc::invoke_void(
+        "plugin:clipboard-manager|write_html",
+        &Args { html, alt_text },
+    )
+    .await
+}
+pub async fn clear() -> crate::Result<()> {
+    crate::ipc::invoke_unit("plugin:clipboard-manager|clear").await
+}
+pub async fn write_secret(text: &str) -> crate::Result<()> {
+    #[derive(Serialize)]
+    struct Args<'a> {
+        text: &'a str,
+    }
+    crate::ipc::invoke_void("plugin:clipboard-manager|write_secret", &Args { text }).await
 }

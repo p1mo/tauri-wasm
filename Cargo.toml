@@ -1,37 +1,49 @@
 [package]
-name    = "tauri-wasm-rs"
-version = "0.1.3"
+name = "tauri-wasm-rs"
+version = "0.2.0"
 edition = "2024"
-description = "tauri wasm bindings"
+description = "Pure Rust wasm bindings for the Tauri v2 API and plugins"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/p1mo/tauri-wasm"
 readme = "README.md"
-keywords = ["js", "bindings", "tauri", "wasm"]
-categories = ["development-tools"]
+keywords = ["tauri", "wasm", "bindings", "webview"]
+categories = ["api-bindings", "wasm", "gui"]
 authors = ["p1mo <101986259+p1mo@users.noreply.github.com>"]
+rust-version = "1.85"
 
 [package.metadata.docs.rs]
 all-features = true
-
-
+targets = ["wasm32-unknown-unknown"]
 
 [features]
-# Api
-all = [ "app", "core", "dpi", "event", "menu", "mocks", "path", "tray", "webview-window", "webview", "window" ]
-app = [ "dep:semver"] 
-core = [ "dep:url" ]
+default = []
+all = [
+    "app",
+    "core",
+    "dpi",
+    "event",
+    "image",
+    "menu",
+    "mocks",
+    "path",
+    "tray",
+    "webview-window",
+    "webview",
+    "window",
+]
+app = ["dep:semver", "image"]
+core = []
 dpi = []
 event = ["dep:futures"]
-menu = []
+image = []
+menu = ["image"]
 mocks = []
 path = []
-tray = ["dep:url"]
-webview-window = ["dep:futures", "event"]
-webview = ["dep:futures", "event"]
-window = ["dep:futures", "event"]
-# Plugins
+tray = ["menu", "image"]
+webview-window = ["webview", "window"]
+webview = ["dpi", "event"]
+window = ["dpi", "event"]
 plugin-all = [
-    "authenticator",
     "autostart",
     "barcode-scanner",
     "biometric",
@@ -58,22 +70,21 @@ plugin-all = [
     "updater",
     "upload",
     "websocket",
-    "window-state"
+    "window-state",
 ]
-authenticator = []
 autostart = []
 barcode-scanner = []
 biometric = []
 cli = []
 clipboard-manager = []
-deep-link = []
+deep-link = ["event"]
 dialog = []
 fs = []
 geolocation = []
 global-shortcut = []
 haptics = []
 http = []
-log = []
+log = ["event"]
 nfc = []
 notification = []
 opener = []
@@ -82,23 +93,27 @@ positioner = []
 process = []
 shell = []
 sql = []
-store = []
+store = ["event"]
 stronghold = []
 updater = []
 upload = []
 websocket = []
 window-state = []
-
-
+# Runs the wasm IPC suite in `src/e2e.rs`. Enables every API and plugin module.
+e2e = ["all", "plugin-all"]
 
 [dependencies]
 js-sys = "0.3.77"
-serde = "1.0.219"
+serde = { version = "1.0.219", features = ["derive"] }
 serde_repr = "0.1.20"
 serde-wasm-bindgen = "0.6.5"
+serde_json = "1.0"
 wasm-bindgen = "0.2.100"
 wasm-bindgen-futures = "0.4.50"
 thiserror = "2.0.12"
-futures = { version = "0.3.25", optional = true }
-url = {version = "2.5.2", optional = true, features = ["serde"]}
-semver = {version = "1.0.23", optional = true, features = ["serde"]}
+semver = { version = "1.0.23", optional = true }
+futures = { version = "0.3.31", optional = true, default-features = false, features = ["std"] }
+
+[dev-dependencies]
+serde_json = "1.0"
+wasm-bindgen-test = "0.3.50"

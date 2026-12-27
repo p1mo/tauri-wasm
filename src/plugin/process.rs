@@ -1,28 +1,15 @@
-//! 
-//! Version: **process-v2.0.0-rc.0**
-//! 
-//! link to plugin: [tauri-plugin-process](https://github.com/tauri-apps/plugins-workspace/tree/v2/plugins/process)
-//!
+//! Pure Rust bindings. Commands match the Tauri v2 plugin guest API
+//! (plugins-workspace `v2`, Tauri 2.13). No JavaScript is bundled.
 
-/// Exits immediately with the given `exit_code`.
-#[inline(always)]
-pub async fn exit(exit_code: i32) -> ! {
-    inner::exit(exit_code).await;
-    unreachable!()
-}
+use serde::Serialize;
 
-/// Exits the current instance of the app then relaunches it.
-#[inline(always)]
-pub fn relaunch() {
-    inner::relaunch();
-}
-
-mod inner {
-    use wasm_bindgen::prelude::*;
-
-    #[wasm_bindgen(module = "/src/scripts/plugins/process.js")]
-    extern "C" {
-        pub async fn exit(exitCode: i32);
-        pub fn relaunch();
+pub async fn exit(code: i32) -> crate::Result<()> {
+    #[derive(Serialize)]
+    struct Args {
+        code: i32,
     }
+    crate::ipc::invoke_void("plugin:process|exit", &Args { code }).await
+}
+pub async fn relaunch() -> crate::Result<()> {
+    crate::ipc::invoke_unit("plugin:process|restart").await
 }

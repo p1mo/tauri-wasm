@@ -1,0 +1,15 @@
+{
+  "name": "tauri-wasm-docs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev --host 0.0.0.0 --port 8080",
+    "build": "astro build",
+    "preview": "astro preview --host 0.0.0.0 --port 8080"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "^0.36.1",
+    "astro": "^5.16.0",
+    "sharp": "^0.34.4"
+  }
+}

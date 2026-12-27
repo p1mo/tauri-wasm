@@ -1,1351 +1,1031 @@
-//! Provides APIs to create windows, communicate with other windows and manipulate the current window.
-//!
+//! Create and control windows. Command names match `@tauri-apps/api` 2.13.
 
-use crate::{
-    api::event::{Event, Listen, Once},
-    utils::ArrayIterator,
-};
-use futures::{
-    channel::{mpsc, oneshot},
-    Stream,
-};
-use js_sys::Array;
-use serde::{de::DeserializeOwned, Deserialize, Serialize};
-use std::fmt::Display;
-use wasm_bindgen::{prelude::Closure, JsCast, JsValue};
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub enum Theme {
+use serde::{Deserialize, Serialize};
+use serde_repr::Serialize_repr;
+
+use super::dpi::{LogicalPosition, PhysicalPosition, PhysicalSize, Pixel, Position, Size};
+use super::event::{self, Event, EventOptions, EventTarget, TauriEvent, Unlisten};
+use crate::ipc;
+use crate::{Color, Theme, TitleBarStyle};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize_repr)]
+#[repr(u8)]
+pub enum UserAttentionType {
+    Critical = 1,
+    Informational = 2,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CursorIcon {
+    #[serde(rename = "default")]
+    Default,
+    #[serde(rename = "crosshair")]
+    Crosshair,
+    #[serde(rename = "hand")]
+    Hand,
+    #[serde(rename = "arrow")]
+    Arrow,
+    #[serde(rename = "move")]
+    Move,
+    #[serde(rename = "text")]
+    Text,
+    #[serde(rename = "wait")]
+    Wait,
+    #[serde(rename = "help")]
+    Help,
+    #[serde(rename = "progress")]
+    Progress,
+    #[serde(rename = "notAllowed")]
+    NotAllowed,
+    #[serde(rename = "contextMenu")]
+    ContextMenu,
+    #[serde(rename = "cell")]
+    Cell,
+    #[serde(rename = "verticalText")]
+    VerticalText,
+    #[serde(rename = "alias")]
+    Alias,
+    #[serde(rename = "copy")]
+    Copy,
+    #[serde(rename = "noDrop")]
+    NoDrop,
+    #[serde(rename = "grab")]
+    Grab,
+    #[serde(rename = "grabbing")]
+    Grabbing,
+    #[serde(rename = "allScroll")]
+    AllScroll,
+    #[serde(rename = "zoomIn")]
+    ZoomIn,
+    #[serde(rename = "zoomOut")]
+    ZoomOut,
+    #[serde(rename = "eResize")]
+    EResize,
+    #[serde(rename = "nResize")]
+    NResize,
+    #[serde(rename = "neResize")]
+    NeResize,
+    #[serde(rename = "nwResize")]
+    NwResize,
+    #[serde(rename = "sResize")]
+    SResize,
+    #[serde(rename = "seResize")]
+    SeResize,
+    #[serde(rename = "swResize")]
+    SwResize,
+    #[serde(rename = "wResize")]
+    WResize,
+    #[serde(rename = "ewResize")]
+    EwResize,
+    #[serde(rename = "nsResize")]
+    NsResize,
+    #[serde(rename = "neswResize")]
+    NeswResize,
+    #[serde(rename = "nwseResize")]
+    NwseResize,
+    #[serde(rename = "colResize")]
+    ColResize,
+    #[serde(rename = "rowResize")]
+    RowResize,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ResizeDirection {
+    East,
+    North,
+    #[serde(rename = "NorthEast")]
+    NorthEast,
+    #[serde(rename = "NorthWest")]
+    NorthWest,
+    South,
+    #[serde(rename = "SouthEast")]
+    SouthEast,
+    #[serde(rename = "SouthWest")]
+    SouthWest,
+    West,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ProgressBarStatus {
+    None,
+    Normal,
+    Indeterminate,
+    Paused,
+    Error,
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProgressBarState {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub status: Option<ProgressBarStatus>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub progress: Option<u8>,
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WindowSizeConstraints {
+    pub min_width: Option<Pixel>,
+    pub min_height: Option<Pixel>,
+    pub max_width: Option<Pixel>,
+    pub max_height: Option<Pixel>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Effect {
+    #[serde(rename = "appearanceBased")]
+    AppearanceBased,
     #[serde(rename = "light")]
     Light,
     #[serde(rename = "dark")]
     Dark,
+    #[serde(rename = "mediumLight")]
+    MediumLight,
+    #[serde(rename = "ultraDark")]
+    UltraDark,
+    #[serde(rename = "titlebar")]
+    Titlebar,
+    #[serde(rename = "selection")]
+    Selection,
+    #[serde(rename = "menu")]
+    Menu,
+    #[serde(rename = "popover")]
+    Popover,
+    #[serde(rename = "sidebar")]
+    Sidebar,
+    #[serde(rename = "headerView")]
+    HeaderView,
+    #[serde(rename = "sheet")]
+    Sheet,
+    #[serde(rename = "windowBackground")]
+    WindowBackground,
+    #[serde(rename = "hudWindow")]
+    HudWindow,
+    #[serde(rename = "fullScreenUI")]
+    FullScreenUI,
+    #[serde(rename = "tooltip")]
+    Tooltip,
+    #[serde(rename = "contentBackground")]
+    ContentBackground,
+    #[serde(rename = "underWindowBackground")]
+    UnderWindowBackground,
+    #[serde(rename = "underPageBackground")]
+    UnderPageBackground,
+    #[serde(rename = "liquidGlassRegular")]
+    LiquidGlassRegular,
+    #[serde(rename = "liquidGlassClear")]
+    LiquidGlassClear,
+    #[serde(rename = "mica")]
+    Mica,
+    #[serde(rename = "blur")]
+    Blur,
+    #[serde(rename = "acrylic")]
+    Acrylic,
+    #[serde(rename = "tabbed")]
+    Tabbed,
+    #[serde(rename = "tabbedDark")]
+    TabbedDark,
+    #[serde(rename = "tabbedLight")]
+    TabbedLight,
 }
 
-#[derive(Debug, Default, Clone, PartialEq, Serialize)]
-pub enum TitleBarStyle {
-    #[default]
-    #[serde(rename = "visible")]
-    Visible,
-    #[serde(rename = "transparent")]
-    Transparent,
-    #[serde(rename = "overlay")]
-    Overlay,
-}
-
-/// Attention type to request on a window.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum UserAttentionType {
-    /// #### Platform-specific
-    /// - macOS: Bounces the dock icon until the application is in focus.
-    /// - Windows: Flashes both the window and the taskbar button until the application is in focus.
-    Critical = 1,
-    /// #### Platform-specific
-    /// - macOS: Bounces the dock icon once.
-    /// - Windows: Flashes the taskbar button until the application is in focus.
-    Informational,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum Position {
-    Physical(PhysicalPosition),
-    Logical(LogicalPosition),
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum Size {
-    Physical(PhysicalSize),
-    Logical(LogicalSize),
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum CursorIcon {
-    Default,
-    Crosshair,
-    Hand,
-    Arrow,
-    Move,
-    Text,
-    Wait,
-    Help,
-    Progress,
-    // something cannot be done
-    NotAllowed,
-    ContextMenu,
-    Cell,
-    VerticalText,
-    Alias,
-    Copy,
-    NoDrop,
-    // something can be grabbed
-    Grab,
-    /// something is grabbed
-    Grabbing,
-    AllScroll,
-    ZoomIn,
-    ZoomOut,
-    // edge is to be moved
-    EResize,
-    NResize,
-    NeResize,
-    NwResize,
-    SResize,
-    SeResize,
-    SwResize,
-    WResize,
-    EwResize,
-    NsResize,
-    NeswResize,
-    NwseResize,
-    ColResize,
-    RowResize,
-}
-
-impl Display for CursorIcon {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            CursorIcon::Default => write!(f, "default"),
-            CursorIcon::Crosshair => write!(f, "crosshair"),
-            CursorIcon::Hand => write!(f, "hand"),
-            CursorIcon::Arrow => write!(f, "arrow"),
-            CursorIcon::Move => write!(f, "move"),
-            CursorIcon::Text => write!(f, "text"),
-            CursorIcon::Wait => write!(f, "wait"),
-            CursorIcon::Help => write!(f, "help"),
-            CursorIcon::Progress => write!(f, "progress"),
-            CursorIcon::NotAllowed => write!(f, "notAllowed"),
-            CursorIcon::ContextMenu => write!(f, "contextMenu"),
-            CursorIcon::Cell => write!(f, "cell"),
-            CursorIcon::VerticalText => write!(f, "verticalText"),
-            CursorIcon::Alias => write!(f, "alias"),
-            CursorIcon::Copy => write!(f, "copy"),
-            CursorIcon::NoDrop => write!(f, "noDrop"),
-            CursorIcon::Grab => write!(f, "grab"),
-            CursorIcon::Grabbing => write!(f, "grabbing"),
-            CursorIcon::AllScroll => write!(f, "allScroll"),
-            CursorIcon::ZoomIn => write!(f, "zoomIn"),
-            CursorIcon::ZoomOut => write!(f, "zoomOut"),
-            CursorIcon::EResize => write!(f, "eResize"),
-            CursorIcon::NResize => write!(f, "nResize"),
-            CursorIcon::NeResize => write!(f, "neResize"),
-            CursorIcon::NwResize => write!(f, "nwResize"),
-            CursorIcon::SResize => write!(f, "sResize"),
-            CursorIcon::SeResize => write!(f, "seResize"),
-            CursorIcon::SwResize => write!(f, "swResize"),
-            CursorIcon::WResize => write!(f, "wResize"),
-            CursorIcon::EwResize => write!(f, "ewResize"),
-            CursorIcon::NsResize => write!(f, "nsResize"),
-            CursorIcon::NeswResize => write!(f, "neswResize"),
-            CursorIcon::NwseResize => write!(f, "nwseResize"),
-            CursorIcon::ColResize => write!(f, "colResize"),
-            CursorIcon::RowResize => write!(f, "rowResize"),
-        }
-    }
-}
-
-#[derive(Debug, Clone, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct WebviewWindowOptions<'a> {
-    url: Option<&'a str>,
-    center: bool,
-    x: Option<i32>,
-    y: Option<i32>,
-    width: Option<u32>,
-    height: Option<u32>,
-    min_width: Option<u32>,
-    min_height: Option<u32>,
-    max_width: Option<u32>,
-    max_height: Option<u32>,
-    resizable: bool,
-    title: Option<&'a str>,
-    fullscreen: bool,
-    focus: bool,
-    transparent: bool,
-    maximized: bool,
-    visible: bool,
-    decorations: bool,
-    always_on_top: bool,
-    skip_taskbar: bool,
-    file_drop_enabled: bool,
-    theme: Option<Theme>,
-    title_bar_style: Option<TitleBarStyle>,
-    hidden_title: bool,
-    accept_first_mouse: bool,
-    tabbing_identifier: Option<&'a str>,
-    user_agent: Option<&'a str>,
+pub enum EffectState {
+    FollowsWindowActiveState,
+    Active,
+    Inactive,
 }
 
-impl<'a> Default for WebviewWindowOptions<'a> {
-    fn default() -> Self {
+#[derive(Clone, Debug, Serialize)]
+pub struct Effects {
+    pub effects: Vec<Effect>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub state: Option<EffectState>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub radius: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub color: Option<Color>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub interactive: Option<bool>,
+}
+
+#[derive(Clone, Copy, Debug, Serialize)]
+#[serde(untagged)]
+pub enum PreventOverflow {
+    Enabled(bool),
+    Margin { width: f64, height: f64 },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum BackgroundThrottlingPolicy {
+    Disabled,
+    Throttle,
+    Suspend,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub enum ScrollBarStyle {
+    #[serde(rename = "default")]
+    Default,
+    #[serde(rename = "fluentOverlay")]
+    FluentOverlay,
+}
+
+#[derive(Clone, Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WindowOptions {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub center: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub x: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub y: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub width: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub height: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub min_width: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub min_height: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_width: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_height: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub prevent_overflow: Option<PreventOverflow>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub resizable: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fullscreen: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub focus: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub focusable: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub transparent: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub maximized: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub visible: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub decorations: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub always_on_top: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub always_on_bottom: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub content_protected: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub skip_taskbar: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub no_redirection_bitmap: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shadow: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub theme: Option<Theme>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title_bar_style: Option<TitleBarStyle>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub traffic_light_position: Option<LogicalPosition>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hidden_title: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tabbing_identifier: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub maximizable: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub minimizable: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub closable: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub parent: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub visible_on_all_workspaces: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub window_effects: Option<Effects>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub background_color: Option<Color>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub background_throttling: Option<BackgroundThrottlingPolicy>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub javascript_disabled: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub allow_link_preview: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub disable_input_accessory_view: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scroll_bar_style: Option<ScrollBarStyle>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub activity_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub created_by_activity_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub requested_by_scene_identifier: Option<String>,
+    pub label: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkArea {
+    pub position: PhysicalPosition,
+    pub size: PhysicalSize,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Monitor {
+    pub name: Option<String>,
+    pub size: PhysicalSize,
+    pub position: PhysicalPosition,
+    pub work_area: WorkArea,
+    pub scale_factor: f64,
+}
+
+#[derive(Clone, Debug)]
+pub struct CloseRequested {
+    pub event: String,
+    pub id: i64,
+    prevented: Rc<Cell<bool>>,
+}
+
+impl CloseRequested {
+    pub fn prevent_default(&self) {
+        self.prevented.set(true);
+    }
+
+    pub fn is_prevented(&self) -> bool {
+        self.prevented.get()
+    }
+}
+
+#[derive(Clone, Debug)]
+pub enum DragDrop {
+    Enter {
+        paths: Vec<String>,
+        position: PhysicalPosition,
+    },
+    Over {
+        position: PhysicalPosition,
+    },
+    Drop {
+        paths: Vec<String>,
+        position: PhysicalPosition,
+    },
+    Leave,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+struct DragPayload {
+    #[serde(default)]
+    paths: Vec<String>,
+    position: PhysicalPosition,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScaleFactorChanged {
+    pub scale_factor: f64,
+    pub size: PhysicalSize,
+}
+
+type LocalHandler = Rc<RefCell<Box<dyn FnMut(wasm_bindgen::JsValue)>>>;
+
+#[derive(Clone)]
+struct LocalListeners {
+    inner: Rc<RefCell<Vec<(String, Rc<Cell<bool>>, LocalHandler)>>>,
+}
+
+impl LocalListeners {
+    fn new() -> Self {
         Self {
-            url: None,
-            center: false,
-            x: None,
-            y: None,
-            width: None,
-            height: None,
-            min_width: None,
-            min_height: None,
-            max_width: None,
-            max_height: None,
-            resizable: true,
-            title: None,
-            fullscreen: false,
-            focus: true,
-            transparent: false,
-            maximized: false,
-            visible: true,
-            decorations: true,
-            always_on_top: false,
-            skip_taskbar: false,
-            file_drop_enabled: true,
-            theme: None,
-            title_bar_style: None,
-            hidden_title: false,
-            accept_first_mouse: true,
-            tabbing_identifier: None,
-            user_agent: None,
-        }
-    }
-}
-
-#[derive(Debug, Default, Clone, Serialize)]
-pub struct WebviewWindowBuilder<'a> {
-    label: &'a str,
-    base: WebviewWindowOptions<'a>,
-}
-
-impl<'a> WebviewWindowBuilder<'a> {
-    pub fn new(label: &'a str) -> Self {
-        Self {
-            label,
-            ..Default::default()
+            inner: Rc::new(RefCell::new(Vec::new())),
         }
     }
 
-    /// Remote URL or local file path to open.
-    ///
-    /// - URL such as `https://github.com/tauri-apps` is opened directly on a Tauri window.
-    /// - data: URL such as `data:text/html,<html>...` is only supported with the `window-data-url` Cargo feature for the `tauri` dependency.
-    /// - local file path or route such as `/path/to/page.html` or `/users` is appended to the application URL (the devServer URL on development, or `tauri://localhost/` and `https://tauri.localhost/` on production).
-    pub fn set_url(&mut self, url: &'a str) -> &mut Self {
-        self.base.url = Some(url);
-        self
-    }
-
-    /// Show window in the center of the screen.
-    pub fn set_center(&mut self, center: bool) -> &mut Self {
-        self.base.center = center;
-        self
-    }
-
-    /// The initial position.
-    pub fn set_position(&mut self, position: PhysicalPosition) -> &mut Self {
-        self.base.x = Some(position.x());
-        self.base.y = Some(position.y());
-        self
-    }
-
-    /// The initial size.
-    pub fn set_size(&mut self, size: PhysicalSize) -> &mut Self {
-        self.base.width = Some(size.width());
-        self.base.height = Some(size.height());
-        self
-    }
-
-    /// Minimum window size.
-    pub fn set_min_size(&mut self, min_size: PhysicalSize) -> &mut Self {
-        self.base.min_width = Some(min_size.width());
-        self.base.min_height = Some(min_size.height());
-        self
-    }
-
-    /// Maximum window size.
-    pub fn set_max_size(&mut self, max_size: PhysicalSize) -> &mut Self {
-        self.base.max_width = Some(max_size.width());
-        self.base.max_height = Some(max_size.height());
-        self
-    }
-
-    /// Whether the window is resizable or not.
-    pub fn set_resizable(&mut self, resizable: bool) -> &mut Self {
-        self.base.resizable = resizable;
-        self
-    }
-
-    /// Window title.
-    pub fn set_title(&mut self, title: &'a str) -> &mut Self {
-        self.base.title = Some(title);
-        self
-    }
-
-    /// Whether the window is in fullscreen mode or not.
-    pub fn set_fullscreen(&mut self, fullscreen: bool) -> &mut Self {
-        self.base.fullscreen = fullscreen;
-        self
-    }
-
-    /// Whether the window will be initially focused or not.
-    pub fn set_focus(&mut self, focus: bool) -> &mut Self {
-        self.base.focus = focus;
-        self
-    }
-
-    /// Whether the window is transparent or not.
-    ///
-    /// Note that on `macOS` this requires the `macos-private-api` feature flag, enabled under `tauri.conf.json > tauri > macOSPrivateApi`.
-    /// WARNING: Using private APIs on `macOS` prevents your application from being accepted to the `App Store`.
-    pub fn set_transparent(&mut self, transparent: bool) -> &mut Self {
-        self.base.transparent = transparent;
-        self
-    }
-
-    /// Whether the window should be maximized upon creation or not.
-    pub fn set_maximized(&mut self, maximized: bool) -> &mut Self {
-        self.base.maximized = maximized;
-        self
-    }
-
-    /// Whether the window should be immediately visible upon creation or not.
-    pub fn set_visible(&mut self, visible: bool) -> &mut Self {
-        self.base.visible = visible;
-        self
-    }
-
-    /// Whether the window should have borders and bars or not.
-    pub fn set_decorations(&mut self, decorations: bool) -> &mut Self {
-        self.base.decorations = decorations;
-        self
-    }
-
-    /// Whether the window should always be on top of other windows or not.
-    pub fn set_always_on_top(&mut self, always_on_top: bool) -> &mut Self {
-        self.base.always_on_top = always_on_top;
-        self
-    }
-
-    /// Whether or not the window icon should be added to the taskbar.
-    pub fn set_skip_taskbar(&mut self, skip_taskbar: bool) -> &mut Self {
-        self.base.skip_taskbar = skip_taskbar;
-        self
-    }
-
-    /// Whether the file drop is enabled or not on the webview. By default it is enabled.
-    ///
-    /// Disabling it is required to use drag and drop on the frontend on Windows.
-    pub fn set_file_drop_enabled(&mut self, file_drop_enabled: bool) -> &mut Self {
-        self.base.file_drop_enabled = file_drop_enabled;
-        self
-    }
-
-    /// The initial window theme. Defaults to the system theme.
-    ///
-    /// Only implemented on Windows and macOS 10.14+.
-    pub fn set_theme(&mut self, theme: Theme) -> &mut Self {
-        self.base.theme = Some(theme);
-        self
-    }
-
-    /// The style of the macOS title bar.
-    pub fn set_title_bar_style(&mut self, title_bar_style: TitleBarStyle) -> &mut Self {
-        self.base.title_bar_style = Some(title_bar_style);
-        self
-    }
-
-    /// If `true`, sets the window title to be hidden on macOS.
-    pub fn set_hidden_title(&mut self, hidden_title: bool) -> &mut Self {
-        self.base.hidden_title = hidden_title;
-        self
-    }
-
-    /// Whether clicking an inactive window also clicks through to the webview.
-    pub fn set_accept_first_mouse(&mut self, accept_first_mouse: bool) -> &mut Self {
-        self.base.accept_first_mouse = accept_first_mouse;
-        self
-    }
-
-    /// Defines the window [tabbing identifier](https://developer.apple.com/documentation/appkit/nswindow/1644704-tabbingidentifier) on macOS.
-    ///
-    /// Windows with the same tabbing identifier will be grouped together.
-    /// If the tabbing identifier is not set, automatic tabbing will be disabled.
-    pub fn set_tabbing_identifier(&mut self, tabbing_identifier: &'a str) -> &mut Self {
-        self.base.tabbing_identifier = Some(tabbing_identifier);
-        self
-    }
-
-    /// The user agent for the webview.
-    pub fn set_user_agent(&mut self, user_agent: &'a str) -> &mut Self {
-        self.base.user_agent = Some(user_agent);
-        self
-    }
-
-    /// Creates a new webview window.
-    ///
-    /// Requires [`allowlist > window > create`](https://tauri.app/v1/api/config#windowallowlistconfig.create) to be enabled.
-    pub async fn build(&self) -> crate::Result<WebviewWindow> {
-        let opts = serde_wasm_bindgen::to_value(&self.base)?;
-
-        let win = WebviewWindow(base::WebviewWindow::new(self.label, opts));
-        win.once::<()>("tauri://created").await?;
-        Ok(win)
-    }
-}
-
-/// Create new webview windows and get a handle to existing ones.
-///
-/// Windows are identified by a label a unique identifier that can be used to reference it later. It may only contain alphanumeric characters a-zA-Z plus the following special characters -, /, : and _.
-#[derive(Debug, Clone, PartialEq)]
-pub struct WebviewWindow(base::WebviewWindow);
-
-impl WebviewWindow {
-    pub fn get_by_label(label: &str) -> Option<Self> {
-        base::WebviewWindow::getByLabel(label).map(Self)
-    }
-
-    /// The label of this window.
-    pub fn label(&self) -> String {
-        self.0.label()
-    }
-
-    /// Returns the scale factor that can be used to map logical pixels to physical pixels, and vice versa.
-    pub async fn scale_factor(&self) -> crate::Result<f64> {
-        let js_val = self.0.scaleFactor().await?;
-
-        Ok(serde_wasm_bindgen::from_value(js_val)?)
-    }
-
-    /// Returns the position of the top-left hand corner of the window’s client area relative to the top-left hand corner of the desktop.
-    pub async fn base_position(&self) -> crate::Result<PhysicalPosition> {
-        Ok(PhysicalPosition(
-            self.0.basePosition().await?.unchecked_into(),
-        ))
-    }
-
-    /// Returns the position of the top-left hand corner of the window relative to the top-left hand corner of the desktop.
-    pub async fn outer_position(&self) -> crate::Result<PhysicalPosition> {
-        Ok(PhysicalPosition(
-            self.0.outerPosition().await?.unchecked_into(),
-        ))
-    }
-
-    /// Returns the physical size of the window’s client area.
-    ///
-    /// The client area is the content of the window, excluding the title bar and borders.
-    pub async fn base_size(&self) -> crate::Result<PhysicalSize> {
-        Ok(PhysicalSize(self.0.baseSize().await?.unchecked_into()))
-    }
-
-    /// Returns the physical size of the entire window.
-    ///
-    /// These dimensions include the title bar and borders. If you don’t want that (and you usually don’t), use base_size instead.
-    pub async fn outer_size(&self) -> crate::Result<PhysicalSize> {
-        Ok(PhysicalSize(self.0.outerSize().await?.unchecked_into()))
-    }
-
-    /// Gets the window’s current fullscreen state.
-    pub async fn is_fullscreen(&self) -> crate::Result<bool> {
-        let js_val = self.0.isFullscreen().await?;
-
-        Ok(serde_wasm_bindgen::from_value(js_val)?)
-    }
-
-    /// Gets the window’s current maximized state.
-    pub async fn is_maximized(&self) -> crate::Result<bool> {
-        let js_val = self.0.isMaximized().await?;
-
-        Ok(serde_wasm_bindgen::from_value(js_val)?)
-    }
-
-    /// Gets the window’s current decoration state.
-    pub async fn is_decorated(&self) -> crate::Result<bool> {
-        let js_val = self.0.isDecorated().await?;
-
-        Ok(serde_wasm_bindgen::from_value(js_val)?)
-    }
-
-    /// Gets the window’s current resizable state.
-    pub async fn is_resizable(&self) -> crate::Result<bool> {
-        let js_val = self.0.isResizable().await?;
-
-        Ok(serde_wasm_bindgen::from_value(js_val)?)
-    }
-
-    /// Gets the window’s current visibility state.
-    pub async fn is_visible(&self) -> crate::Result<bool> {
-        let js_val = self.0.isVisible().await?;
-
-        Ok(serde_wasm_bindgen::from_value(js_val)?)
-    }
-
-    /// Returns the current window theme.
-    ///
-    /// #### Platform-specific
-    /// - macOS: Only supported on macOS 10.14+.
-    pub async fn theme(&self) -> crate::Result<Theme> {
-        let js_val = self.0.theme().await?;
-
-        Ok(serde_wasm_bindgen::from_value(js_val)?)
-    }
-
-    /// Centers the window.
-    ///
-    /// Requires [`allowlist > window > center`](https://tauri.app/v1/api/config#windowallowlistconfig.center) to be enabled.
-    pub async fn center(&self) -> crate::Result<()> {
-        Ok(self.0.center().await?)
-    }
-
-    /// Requests user attention to the window, this has no effect if the application is already focused. How requesting for user attention manifests is platform dependent, see UserAttentionType for details.
-    ///
-    /// Providing None will unset the request for user attention. Unsetting the request for user attention might not be done automatically by the WM when the window receives input.
-    ///
-    /// #### Platform-specific
-    /// - macOS: None has no effect.
-    /// - Linux: Urgency levels have the same effect.
-    ///
-    /// Requires [`allowlist > window > requestUserAttention`](https://tauri.app/v1/api/config#windowallowlistconfig.requestuserattention) to be enabled.
-    pub async fn request_user_attention(
-        &self,
-        request_type: UserAttentionType,
-    ) -> crate::Result<()> {
-        Ok(self.0.requestUserAttention(request_type as u32).await?)
-    }
-
-    /// Opens the dialog to prints the contents of the webview.
-    ///
-    /// Currently only supported on macOS on wry. window.print() works on all platforms.
-    ///
-    /// Requires [`allowlist > window > print`](https://tauri.app/v1/api/config#windowallowlistconfig.print) to be enabled.
-    pub fn print(&self) -> crate::Result<()> {
-        todo!()
-    }
-
-    /// Determines if this window should be resizable.
-    ///
-    /// Requires [`allowlist > window > setResizable`](https://tauri.app/v1/api/config#windowallowlistconfig.setresizable) to be enabled.
-    pub async fn set_resizable(&self, resizable: bool) -> crate::Result<()> {
-        Ok(self.0.setResizable(resizable).await?)
-    }
-
-    /// Set this window’s title.
-    ///
-    /// Requires [`allowlist > window > setTitle`](https://tauri.app/v1/api/config#windowallowlistconfig.settitle) to be enabled.
-    pub async fn set_title(&self, title: impl AsRef<str>) -> crate::Result<()> {
-        Ok(self.0.setTitle(title.as_ref()).await?)
-    }
-
-    /// Maximizes this window.
-    ///
-    /// Requires [`allowlist > window > maximize`](https://tauri.app/v1/api/config#windowallowlistconfig.maximize) to be enabled.
-    pub async fn maximize(&self) -> crate::Result<()> {
-        Ok(self.0.maximize().await?)
-    }
-
-    /// Un-maximizes this window.
-    ///
-    /// Requires [`allowlist > window > unmaximize`](https://tauri.app/v1/api/config#windowallowlistconfig.unmaximize) to be enabled.
-    pub async fn unmaximize(&self) -> crate::Result<()> {
-        Ok(self.0.unmaximize().await?)
-    }
-
-    pub async fn toggle_maximize(&self) -> crate::Result<()> {
-        Ok(self.0.toggleMaximize().await?)
-    }
-
-    /// Minimizes this window.
-    ///
-    /// Requires [`allowlist > window > minimize`](https://tauri.app/v1/api/config#windowallowlistconfig.minimize) to be enabled.
-    pub async fn minimize(&self) -> crate::Result<()> {
-        Ok(self.0.minimize().await?)
-    }
-
-    /// Un-minimizes this window.
-    ///
-    /// Requires [`allowlist > window > unminimize`](https://tauri.app/v1/api/config#windowallowlistconfig.unminimize) to be enabled.
-    pub async fn unminimize(&self) -> crate::Result<()> {
-        Ok(self.0.unminimize().await?)
-    }
-
-    /// Show this window.
-    ///
-    /// Requires [`allowlist > window > show`](https://tauri.app/v1/api/config#windowallowlistconfig.show) to be enabled.
-    pub async fn show(&self) -> crate::Result<()> {
-        Ok(self.0.show().await?)
-    }
-
-    /// Hide this window.
-    ///
-    /// Requires [`allowlist > window > hide`](https://tauri.app/v1/api/config#windowallowlistconfig.hide) to be enabled.
-    pub async fn hide(&self) -> crate::Result<()> {
-        Ok(self.0.hide().await?)
-    }
-
-    /// Closes this window.
-    ///
-    /// Requires [`allowlist > window > close`](https://tauri.app/v1/api/config#windowallowlistconfig.close) to be enabled.
-    pub async fn close(&self) -> crate::Result<()> {
-        Ok(self.0.close().await?)
-    }
-
-    /// Determines if this window should be [decorated](https://en.wikipedia.org/wiki/Window_(computing)#Window_decoration).
-    ///
-    /// Requires [`allowlist > window > setDecorations`](https://tauri.app/v1/api/config#windowallowlistconfig.setdecorations) to be enabled.
-    pub async fn set_decorations(&self, decorations: bool) -> crate::Result<()> {
-        Ok(self.0.setDecorations(decorations).await?)
-    }
-
-    /// Determines if this window should always be on top of other windows.
-    ///
-    /// Requires [`allowlist > window > setAlwaysOnTop`](https://tauri.app/v1/api/config#windowallowlistconfig.setalwaysontop) to be enabled.
-    pub async fn set_always_on_top(&self, always_on_top: bool) -> crate::Result<()> {
-        Ok(self.0.setAlwaysOnTop(always_on_top).await?)
-    }
-
-    /// Resizes this window.
-    ///
-    /// Requires [`allowlist > window > setSize`](https://tauri.app/v1/api/config#windowallowlistconfig.setsize) to be enabled.
-    pub async fn set_size(&self, size: impl Into<Size>) -> crate::Result<()> {
-        match size.into() {
-            Size::Physical(size) => self.0.setSizePhysical(size.0).await?,
-            Size::Logical(size) => self.0.setSizeLogical(size.0).await?,
-        }
-
-        Ok(())
-    }
-
-    /// Sets this window’s minimum size.
-    ///
-    /// Requires [`allowlist > window > setMinSize`](https://tauri.app/v1/api/config#windowallowlistconfig.setminsize) to be enabled.
-    pub async fn set_min_size(&self, size: Option<impl Into<Size>>) -> crate::Result<()> {
-        match size.map(Into::into) {
-            None => self.0.setMinSizePhysical(None).await?,
-            Some(Size::Physical(size)) => self.0.setMinSizePhysical(Some(size.0)).await?,
-            Some(Size::Logical(size)) => self.0.setMinSizeLogical(Some(size.0)).await?,
-        }
-
-        Ok(())
-    }
-
-    /// Sets this window’s maximum size.
-    ///
-    /// Requires [`allowlist > window > setMaxSize`](https://tauri.app/v1/api/config#windowallowlistconfig.setmaxsize) to be enabled.
-    pub async fn set_max_size(&self, size: Option<impl Into<Size>>) -> crate::Result<()> {
-        match size.map(Into::into) {
-            None => self.0.setMaxSizePhysical(None).await?,
-            Some(Size::Physical(size)) => self.0.setMaxSizePhysical(Some(size.0)).await?,
-            Some(Size::Logical(size)) => self.0.setMaxSizeLogical(Some(size.0)).await?,
-        }
-
-        Ok(())
-    }
-
-    /// Sets this window’s position.
-    ///
-    /// Requires [`allowlist > window > setPosition`](https://tauri.app/v1/api/config#windowallowlistconfig.setposition) to be enabled.
-    pub async fn set_position(&self, position: impl Into<Position>) -> crate::Result<()> {
-        match position.into() {
-            Position::Physical(pos) => self.0.setPositionPhysical(pos.0).await?,
-            Position::Logical(pos) => self.0.setPositionLogical(pos.0).await?,
-        }
-
-        Ok(())
-    }
-
-    /// Determines if this window should be fullscreen.
-    ///
-    /// Requires [`allowlist > window > setFullscreen`](https://tauri.app/v1/api/config#windowallowlistconfig.setfullscreen) to be enabled.
-    pub async fn set_fullscreen(&self, fullscreen: bool) -> crate::Result<()> {
-        Ok(self.0.setFullscreen(fullscreen).await?)
-    }
-
-    /// Bring the window to front and focus.
-    ///
-    /// Requires [`allowlist > window > setFocus`](https://tauri.app/v1/api/config#windowallowlistconfig.setfocus) to be enabled.
-    pub async fn set_focus(&self) -> crate::Result<()> {
-        Ok(self.0.setFocus().await?)
-    }
-
-    /// Sets this window’ icon.
-    ///
-    /// Requires [`allowlist > window > setIcon`](https://tauri.app/v1/api/config#windowallowlistconfig.seticon) to be enabled.
-    pub async fn set_icon(&self, icon: &[u8]) -> crate::Result<()> {
-        Ok(self.0.setIcon(icon).await?)
-    }
-
-    /// Whether to show the window icon in the task bar or not.
-    ///
-    /// Requires [`allowlist > window > setSkipTaskbar`](https://tauri.app/v1/api/config#windowallowlistconfig.setskiptaskbar) to be enabled.
-    pub async fn set_skip_taskbar(&self, skip: bool) -> crate::Result<()> {
-        Ok(self.0.setSkipTaskbar(skip).await?)
-    }
-
-    /// Grabs the cursor, preventing it from leaving the window.
-    ///
-    /// There’s no guarantee that the cursor will be hidden. You should hide it by yourself if you want so.
-    ///
-    /// #### Platform-specific
-    /// - Linux: Unsupported.
-    /// - macOS: This locks the cursor in a fixed location, which looks visually awkward.
-    ///
-    /// Requires [`allowlist > window > setCursorGrab`](https://tauri.app/v1/api/config#windowallowlistconfig.setcursorgrab) to be enabled.
-    pub async fn set_cursor_grab(&self, grab: bool) -> crate::Result<()> {
-        Ok(self.0.setCursorGrab(grab).await?)
-    }
-
-    /// Modifies the cursor’s visibility.
-    ///
-    /// If false, this will hide the cursor. If true, this will show the cursor.
-    ///
-    /// #### Platform-specific
-    /// - Windows: The cursor is only hidden within the confines of the window.
-    /// - macOS: The cursor is hidden as long as the window has input focus, even if the cursor is outside of the window.
-    ///
-    /// Requires [`allowlist > window > setCursorVisible`](https://tauri.app/v1/api/config#windowallowlistconfig.setcursorvisible) to be enabled.
-    pub async fn set_cursor_visible(&self, visible: bool) -> crate::Result<()> {
-        Ok(self.0.setCursorVisible(visible).await?)
-    }
-
-    /// Modifies the cursor icon of the window.
-    ///
-    /// Requires [`allowlist > window > setCursorIcon`](https://tauri.app/v1/api/config#windowallowlistconfig.setcursoricon) to be enabled.
-    pub async fn set_cursor_icon(&self, icon: CursorIcon) -> crate::Result<()> {
-        Ok(self.0.setCursorIcon(&icon.to_string()).await?)
-    }
-
-    /// Changes the position of the cursor in window coordinates.
-    ///
-    /// Requires [`allowlist > window > setCursorPosition`](https://tauri.app/v1/api/config#windowallowlistconfig.setcursorposition) to be enabled.
-    pub async fn set_cursor_position(&self, position: Position) -> crate::Result<()> {
-        match position {
-            Position::Physical(pos) => self.0.setCursorPositionPhysical(pos.0).await?,
-            Position::Logical(pos) => self.0.setCursorPositionLogical(pos.0).await?,
-        }
-
-        Ok(())
-    }
-
-    /// Ignores the window cursor events.
-    ///
-    /// Requires [`allowlist > window > setIgnoreCursorEvents`](https://tauri.app/v1/api/config#windowallowlistconfig.setignorecursorevents) to be enabled.
-    pub async fn set_ignore_cursor_events(&self, ignore: bool) -> crate::Result<()> {
-        Ok(self.0.setIgnoreCursorEvents(ignore).await?)
-    }
-
-    /// Starts dragging the window.
-    ///
-    /// Requires [`allowlist > window > startDragging`](https://tauri.app/v1/api/config#windowallowlistconfig.startdragging) to be enabled.
-    pub async fn start_dragging(&self) -> crate::Result<()> {
-        Ok(self.0.startDragging().await?)
-    }
-
-    /// Emits an event to the backend, tied to the webview window.
-    #[inline(always)]
-    pub async fn emit<T: Serialize>(&self, event: &str, payload: &T) -> crate::Result<()> {
-        self.0
-            .emit(event, serde_wasm_bindgen::to_value(payload).unwrap())
-            .await?;
-
-        Ok(())
-    }
-
-    /// Listen to an event emitted by the backend that is tied to the webview window.
-    ///
-    /// The returned Future will automatically clean up it's underlying event listener when dropped, so no manual unlisten function needs to be called.
-    /// See [Differences to the JavaScript API](../index.html#differences-to-the-javascript-api) for details.
-    #[inline(always)]
-    pub async fn listen<T>(&self, event: &str) -> crate::Result<impl Stream<Item = Event<T>>>
-    where
-        T: DeserializeOwned + 'static,
-    {
-        let (tx, rx) = mpsc::unbounded::<Event<T>>();
-
-        let closure = Closure::<dyn FnMut(JsValue)>::new(move |raw| {
-            let _ = tx.unbounded_send(serde_wasm_bindgen::from_value(raw).unwrap());
-        });
-        let unlisten = self.0.listen(event, &closure).await?;
-        closure.forget();
-
-        Ok(Listen {
-            rx,
-            unlisten: js_sys::Function::from(unlisten),
+    fn add(&self, event: &str, handler: LocalHandler) -> Unlisten {
+        let alive = Rc::new(Cell::new(true));
+        self.inner
+            .borrow_mut()
+            .push((event.to_string(), alive.clone(), handler));
+        let inner = self.inner.clone();
+        let flag = alive.clone();
+        Unlisten::local(move || {
+            flag.set(false);
+            inner.borrow_mut().retain(|(_, alive, _)| alive.get());
         })
     }
 
-    /// Listen to an one-off event emitted by the backend that is tied to the webview window.
-    ///
-    /// The returned Future will automatically clean up it's underlying event listener when dropped, so no manual unlisten function needs to be called.
-    /// See [Differences to the JavaScript API](../index.html#differences-to-the-javascript-api) for details.
-    #[inline(always)]
-    pub async fn once<T>(&self, event: &str) -> crate::Result<Event<T>>
+    fn emit(&self, event: &str, payload: wasm_bindgen::JsValue) {
+        let handlers: Vec<_> = self
+            .inner
+            .borrow()
+            .iter()
+            .filter(|(name, alive, _)| alive.get() && name == event)
+            .map(|(_, _, handler)| handler.clone())
+            .collect();
+        for handler in handlers {
+            (handler.borrow_mut())(payload.clone());
+        }
+    }
+}
+
+/// Handle to a Tauri window. Cloning copies the label; it does not create a window.
+#[derive(Clone)]
+pub struct Window {
+    pub label: String,
+    local: LocalListeners,
+}
+
+#[derive(Serialize)]
+struct Label<'a> {
+    label: &'a str,
+}
+
+#[derive(Serialize)]
+struct LabelValue<'a, T> {
+    label: &'a str,
+    value: &'a T,
+}
+
+impl Window {
+    pub fn from_label(label: impl Into<String>) -> Self {
+        Self {
+            label: label.into(),
+            local: LocalListeners::new(),
+        }
+    }
+
+    pub fn get_current() -> crate::Result<Self> {
+        Ok(Self::from_label(ipc::current_window_label()?))
+    }
+
+    pub async fn get_all() -> crate::Result<Vec<Self>> {
+        let labels: Vec<String> = ipc::invoke_args("plugin:window|get_all_windows").await?;
+        Ok(labels.into_iter().map(Self::from_label).collect())
+    }
+
+    pub async fn get_by_label(label: impl AsRef<str>) -> crate::Result<Option<Self>> {
+        let label = label.as_ref();
+        Ok(Self::get_all()
+            .await?
+            .into_iter()
+            .find(|window| window.label == label))
+    }
+
+    pub async fn get_focused() -> crate::Result<Option<Self>> {
+        for window in Self::get_all().await? {
+            if window.is_focused().await? {
+                return Ok(Some(window));
+            }
+        }
+        Ok(None)
+    }
+
+    /// Create a window and wait until the backend accepts it.
+    pub async fn create(
+        label: impl Into<String>,
+        mut options: WindowOptions,
+    ) -> crate::Result<Self> {
+        let window = Self::from_label(label);
+        options.label = window.label.clone();
+        #[derive(Serialize)]
+        struct Args {
+            options: WindowOptions,
+        }
+        ipc::invoke_void("plugin:window|create", &Args { options }).await?;
+        window
+            .local
+            .emit("tauri://created", wasm_bindgen::JsValue::UNDEFINED);
+        Ok(window)
+    }
+
+    pub async fn listen<T, F>(&self, event: impl AsRef<str>, handler: F) -> crate::Result<Unlisten>
     where
-        T: DeserializeOwned + 'static,
+        T: serde::de::DeserializeOwned + 'static,
+        F: FnMut(Event<T>) + 'static,
     {
-        let (tx, rx) = oneshot::channel::<Event<T>>();
+        let name = event.as_ref();
+        if is_local_event(name) {
+            let mut handler = handler;
+            let slot: LocalHandler = Rc::new(RefCell::new(Box::new(move |raw| {
+                if let Ok(event) = serde_wasm_bindgen::from_value(raw) {
+                    handler(event);
+                }
+            })));
+            return Ok(self.local.add(name, slot));
+        }
+        event::listen_with(
+            name,
+            handler,
+            EventOptions {
+                target: EventTarget::window(self.label.clone()),
+            },
+        )
+        .await
+    }
 
-        let closure: Closure<dyn FnMut(JsValue)> = Closure::once(move |raw| {
-            let _ = tx.send(serde_wasm_bindgen::from_value(raw).unwrap());
-        });
-        let unlisten = self.0.once(event, &closure).await?;
-        closure.forget();
+    pub async fn emit<T: Serialize>(
+        &self,
+        event: impl AsRef<str>,
+        payload: &T,
+    ) -> crate::Result<()> {
+        let name = event.as_ref();
+        if is_local_event(name) {
+            let raw = serde_wasm_bindgen::to_value(&LocalEvent {
+                event: name,
+                id: -1,
+                payload,
+            })?;
+            self.local.emit(name, raw);
+            return Ok(());
+        }
+        event::emit(name, payload).await
+    }
 
-        let fut = Once {
-            rx,
-            unlisten: js_sys::Function::from(unlisten),
-        };
+    pub async fn emit_to<T: Serialize>(
+        &self,
+        target: impl Into<event::EmitTarget>,
+        event: impl AsRef<str>,
+        payload: &T,
+    ) -> crate::Result<()> {
+        let name = event.as_ref();
+        if is_local_event(name) {
+            return self.emit(name, payload).await;
+        }
+        event::emit_to(target, name, payload).await
+    }
 
-        fut.await
+    async fn get<T: serde::de::DeserializeOwned>(&self, cmd: &str) -> crate::Result<T> {
+        ipc::invoke(cmd, &Label { label: &self.label }).await
+    }
+
+    async fn run(&self, cmd: &str) -> crate::Result<()> {
+        ipc::invoke_void(cmd, &Label { label: &self.label }).await
+    }
+
+    async fn set<T: Serialize>(&self, cmd: &str, value: &T) -> crate::Result<()> {
+        ipc::invoke_void(
+            cmd,
+            &LabelValue {
+                label: &self.label,
+                value,
+            },
+        )
+        .await
+    }
+
+    pub async fn scale_factor(&self) -> crate::Result<f64> {
+        self.get("plugin:window|scale_factor").await
+    }
+    pub async fn inner_position(&self) -> crate::Result<PhysicalPosition> {
+        self.get("plugin:window|inner_position").await
+    }
+    pub async fn outer_position(&self) -> crate::Result<PhysicalPosition> {
+        self.get("plugin:window|outer_position").await
+    }
+    pub async fn inner_size(&self) -> crate::Result<PhysicalSize> {
+        self.get("plugin:window|inner_size").await
+    }
+    pub async fn outer_size(&self) -> crate::Result<PhysicalSize> {
+        self.get("plugin:window|outer_size").await
+    }
+    pub async fn is_fullscreen(&self) -> crate::Result<bool> {
+        self.get("plugin:window|is_fullscreen").await
+    }
+    pub async fn is_minimized(&self) -> crate::Result<bool> {
+        self.get("plugin:window|is_minimized").await
+    }
+    pub async fn is_maximized(&self) -> crate::Result<bool> {
+        self.get("plugin:window|is_maximized").await
+    }
+    pub async fn is_focused(&self) -> crate::Result<bool> {
+        self.get("plugin:window|is_focused").await
+    }
+    pub async fn is_decorated(&self) -> crate::Result<bool> {
+        self.get("plugin:window|is_decorated").await
+    }
+    pub async fn is_resizable(&self) -> crate::Result<bool> {
+        self.get("plugin:window|is_resizable").await
+    }
+    pub async fn is_maximizable(&self) -> crate::Result<bool> {
+        self.get("plugin:window|is_maximizable").await
+    }
+    pub async fn is_minimizable(&self) -> crate::Result<bool> {
+        self.get("plugin:window|is_minimizable").await
+    }
+    pub async fn is_closable(&self) -> crate::Result<bool> {
+        self.get("plugin:window|is_closable").await
+    }
+    pub async fn is_visible(&self) -> crate::Result<bool> {
+        self.get("plugin:window|is_visible").await
+    }
+    pub async fn is_enabled(&self) -> crate::Result<bool> {
+        self.get("plugin:window|is_enabled").await
+    }
+    pub async fn title(&self) -> crate::Result<String> {
+        self.get("plugin:window|title").await
+    }
+    pub async fn theme(&self) -> crate::Result<Option<Theme>> {
+        self.get("plugin:window|theme").await
+    }
+    pub async fn is_always_on_top(&self) -> crate::Result<bool> {
+        self.get("plugin:window|is_always_on_top").await
+    }
+    /// Android activity name. Added in Tauri 2.13.
+    pub async fn activity_name(&self) -> crate::Result<Option<String>> {
+        self.get("plugin:window|activity_name").await
+    }
+    /// iOS scene identifier. Added in Tauri 2.13.
+    pub async fn scene_identifier(&self) -> crate::Result<Option<String>> {
+        self.get("plugin:window|scene_identifier").await
+    }
+    pub async fn center(&self) -> crate::Result<()> {
+        self.run("plugin:window|center").await
+    }
+    pub async fn request_user_attention(
+        &self,
+        value: Option<UserAttentionType>,
+    ) -> crate::Result<()> {
+        self.set("plugin:window|request_user_attention", &value)
+            .await
+    }
+    pub async fn set_resizable(&self, value: bool) -> crate::Result<()> {
+        self.set("plugin:window|set_resizable", &value).await
+    }
+    pub async fn set_enabled(&self, value: bool) -> crate::Result<()> {
+        self.set("plugin:window|set_enabled", &value).await
+    }
+    pub async fn set_maximizable(&self, value: bool) -> crate::Result<()> {
+        self.set("plugin:window|set_maximizable", &value).await
+    }
+    pub async fn set_minimizable(&self, value: bool) -> crate::Result<()> {
+        self.set("plugin:window|set_minimizable", &value).await
+    }
+    pub async fn set_closable(&self, value: bool) -> crate::Result<()> {
+        self.set("plugin:window|set_closable", &value).await
+    }
+    pub async fn set_title(&self, value: impl AsRef<str>) -> crate::Result<()> {
+        let value = value.as_ref();
+        self.set("plugin:window|set_title", &value).await
+    }
+    pub async fn maximize(&self) -> crate::Result<()> {
+        self.run("plugin:window|maximize").await
+    }
+    pub async fn unmaximize(&self) -> crate::Result<()> {
+        self.run("plugin:window|unmaximize").await
+    }
+    pub async fn toggle_maximize(&self) -> crate::Result<()> {
+        self.run("plugin:window|toggle_maximize").await
+    }
+    pub async fn minimize(&self) -> crate::Result<()> {
+        self.run("plugin:window|minimize").await
+    }
+    pub async fn unminimize(&self) -> crate::Result<()> {
+        self.run("plugin:window|unminimize").await
+    }
+    pub async fn show(&self) -> crate::Result<()> {
+        self.run("plugin:window|show").await
+    }
+    pub async fn hide(&self) -> crate::Result<()> {
+        self.run("plugin:window|hide").await
+    }
+    pub async fn close(&self) -> crate::Result<()> {
+        self.run("plugin:window|close").await
+    }
+    pub async fn destroy(&self) -> crate::Result<()> {
+        self.run("plugin:window|destroy").await
+    }
+    pub async fn set_decorations(&self, value: bool) -> crate::Result<()> {
+        self.set("plugin:window|set_decorations", &value).await
+    }
+    pub async fn set_shadow(&self, value: bool) -> crate::Result<()> {
+        self.set("plugin:window|set_shadow", &value).await
+    }
+    pub async fn set_effects(&self, value: Option<&Effects>) -> crate::Result<()> {
+        self.set("plugin:window|set_effects", &value).await
+    }
+    pub async fn clear_effects(&self) -> crate::Result<()> {
+        self.set_effects(None).await
+    }
+    pub async fn set_always_on_top(&self, value: bool) -> crate::Result<()> {
+        self.set("plugin:window|set_always_on_top", &value).await
+    }
+    pub async fn set_always_on_bottom(&self, value: bool) -> crate::Result<()> {
+        self.set("plugin:window|set_always_on_bottom", &value).await
+    }
+    pub async fn set_content_protected(&self, value: bool) -> crate::Result<()> {
+        self.set("plugin:window|set_content_protected", &value)
+            .await
+    }
+    pub async fn set_size(&self, value: impl Into<Size>) -> crate::Result<()> {
+        let value = value.into();
+        self.set("plugin:window|set_size", &value).await
+    }
+    pub async fn set_min_size(&self, value: Option<Size>) -> crate::Result<()> {
+        self.set("plugin:window|set_min_size", &value).await
+    }
+    pub async fn set_max_size(&self, value: Option<Size>) -> crate::Result<()> {
+        self.set("plugin:window|set_max_size", &value).await
+    }
+    pub async fn set_size_constraints(
+        &self,
+        value: Option<WindowSizeConstraints>,
+    ) -> crate::Result<()> {
+        self.set("plugin:window|set_size_constraints", &value).await
+    }
+    pub async fn set_position(&self, value: impl Into<Position>) -> crate::Result<()> {
+        let value = value.into();
+        self.set("plugin:window|set_position", &value).await
+    }
+    pub async fn set_fullscreen(&self, value: bool) -> crate::Result<()> {
+        self.set("plugin:window|set_fullscreen", &value).await
+    }
+    /// Added in Tauri 2.13.
+    pub async fn set_fullscreen_on_monitor(&self, value: impl Into<Position>) -> crate::Result<()> {
+        let value = value.into();
+        self.set("plugin:window|set_fullscreen_on_monitor", &value)
+            .await
+    }
+    pub async fn set_simple_fullscreen(&self, value: bool) -> crate::Result<()> {
+        self.set("plugin:window|set_simple_fullscreen", &value)
+            .await
+    }
+    pub async fn set_focus(&self) -> crate::Result<()> {
+        self.run("plugin:window|set_focus").await
+    }
+    pub async fn set_focusable(&self, value: bool) -> crate::Result<()> {
+        self.set("plugin:window|set_focusable", &value).await
+    }
+    /// `icon` is an image resource id, a path, or raw bytes. Pass the resource id for an [`super::image::Image`].
+    pub async fn set_icon(&self, icon: &ImageRef<'_>) -> crate::Result<()> {
+        self.set("plugin:window|set_icon", icon).await
+    }
+    pub async fn set_skip_taskbar(&self, value: bool) -> crate::Result<()> {
+        self.set("plugin:window|set_skip_taskbar", &value).await
+    }
+    pub async fn set_cursor_grab(&self, value: bool) -> crate::Result<()> {
+        self.set("plugin:window|set_cursor_grab", &value).await
+    }
+    pub async fn set_cursor_visible(&self, value: bool) -> crate::Result<()> {
+        self.set("plugin:window|set_cursor_visible", &value).await
+    }
+    pub async fn set_cursor_icon(&self, value: CursorIcon) -> crate::Result<()> {
+        self.set("plugin:window|set_cursor_icon", &value).await
+    }
+    pub async fn set_background_color(&self, value: Option<&Color>) -> crate::Result<()> {
+        self.set("plugin:window|set_background_color", &value).await
+    }
+    pub async fn set_cursor_position(&self, value: impl Into<Position>) -> crate::Result<()> {
+        let value = value.into();
+        self.set("plugin:window|set_cursor_position", &value).await
+    }
+    pub async fn set_ignore_cursor_events(&self, value: bool) -> crate::Result<()> {
+        self.set("plugin:window|set_ignore_cursor_events", &value)
+            .await
+    }
+    pub async fn start_dragging(&self) -> crate::Result<()> {
+        self.run("plugin:window|start_dragging").await
+    }
+    pub async fn start_resize_dragging(&self, value: ResizeDirection) -> crate::Result<()> {
+        self.set("plugin:window|start_resize_dragging", &value)
+            .await
+    }
+    pub async fn set_badge_count(&self, value: Option<i64>) -> crate::Result<()> {
+        self.set("plugin:window|set_badge_count", &value).await
+    }
+    pub async fn set_badge_label(&self, value: Option<&str>) -> crate::Result<()> {
+        self.set("plugin:window|set_badge_label", &value).await
+    }
+    pub async fn set_overlay_icon(&self, value: Option<&ImageRef<'_>>) -> crate::Result<()> {
+        self.set("plugin:window|set_overlay_icon", &value).await
+    }
+    pub async fn set_progress_bar(&self, value: ProgressBarState) -> crate::Result<()> {
+        self.set("plugin:window|set_progress_bar", &value).await
+    }
+    pub async fn set_visible_on_all_workspaces(&self, value: bool) -> crate::Result<()> {
+        self.set("plugin:window|set_visible_on_all_workspaces", &value)
+            .await
+    }
+    pub async fn set_title_bar_style(&self, value: TitleBarStyle) -> crate::Result<()> {
+        self.set("plugin:window|set_title_bar_style", &value).await
+    }
+    pub async fn set_theme(&self, value: Option<Theme>) -> crate::Result<()> {
+        self.set("plugin:window|set_theme", &value).await
+    }
+
+    pub async fn on_resized<F>(&self, mut handler: F) -> crate::Result<Unlisten>
+    where
+        F: FnMut(Event<PhysicalSize>) + 'static,
+    {
+        self.listen(TauriEvent::WindowResized, move |event| handler(event))
+            .await
+    }
+
+    pub async fn on_moved<F>(&self, mut handler: F) -> crate::Result<Unlisten>
+    where
+        F: FnMut(Event<PhysicalPosition>) + 'static,
+    {
+        self.listen(TauriEvent::WindowMoved, move |event| handler(event))
+            .await
+    }
+
+    pub async fn on_close_requested<F>(&self, mut handler: F) -> crate::Result<Unlisten>
+    where
+        F: FnMut(CloseRequested) + 'static,
+    {
+        let window = self.clone();
+        self.listen(
+            TauriEvent::WindowCloseRequested,
+            move |event: Event<serde_json::Value>| {
+                let prevented = Rc::new(Cell::new(false));
+                handler(CloseRequested {
+                    event: event.event,
+                    id: event.id,
+                    prevented: prevented.clone(),
+                });
+                if !prevented.get() {
+                    let window = window.clone();
+                    wasm_bindgen_futures::spawn_local(async move {
+                        let _ = window.destroy().await;
+                    });
+                }
+            },
+        )
+        .await
+    }
+
+    pub async fn on_scale_changed<F>(&self, mut handler: F) -> crate::Result<Unlisten>
+    where
+        F: FnMut(Event<ScaleFactorChanged>) + 'static,
+    {
+        self.listen(TauriEvent::WindowScaleFactorChanged, move |event| {
+            handler(event)
+        })
+        .await
+    }
+
+    pub async fn on_theme_changed<F>(&self, mut handler: F) -> crate::Result<Unlisten>
+    where
+        F: FnMut(Event<Theme>) + 'static,
+    {
+        self.listen(TauriEvent::WindowThemeChanged, move |event| handler(event))
+            .await
+    }
+
+    pub async fn on_focus_changed<F>(&self, handler: F) -> crate::Result<FocusUnlisten>
+    where
+        F: FnMut(bool) + 'static,
+    {
+        let handler = Rc::new(RefCell::new(handler));
+        let focused = handler.clone();
+        let blurred = handler;
+        let focus = self
+            .listen::<serde_json::Value, _>(TauriEvent::WindowFocus, move |_| {
+                (focused.borrow_mut())(true);
+            })
+            .await?;
+        let blur = self
+            .listen::<serde_json::Value, _>(TauriEvent::WindowBlur, move |_| {
+                (blurred.borrow_mut())(false);
+            })
+            .await?;
+        Ok(FocusUnlisten { focus, blur })
+    }
+
+    pub async fn on_drag_drop<F>(&self, handler: F) -> crate::Result<DragUnlisten>
+    where
+        F: FnMut(DragDrop) + 'static,
+    {
+        let handler = Rc::new(RefCell::new(handler));
+        let enter_handler = handler.clone();
+        let over_handler = handler.clone();
+        let drop_handler = handler.clone();
+        let leave_handler = handler;
+        let enter = self
+            .listen(TauriEvent::DragEnter, move |event: Event<DragPayload>| {
+                (enter_handler.borrow_mut())(DragDrop::Enter {
+                    paths: event.payload.paths,
+                    position: event.payload.position,
+                });
+            })
+            .await?;
+        let over = self
+            .listen(TauriEvent::DragOver, move |event: Event<DragPayload>| {
+                (over_handler.borrow_mut())(DragDrop::Over {
+                    position: event.payload.position,
+                });
+            })
+            .await?;
+        let drop = self
+            .listen(TauriEvent::DragDrop, move |event: Event<DragPayload>| {
+                (drop_handler.borrow_mut())(DragDrop::Drop {
+                    paths: event.payload.paths,
+                    position: event.payload.position,
+                });
+            })
+            .await?;
+        let leave = self
+            .listen(
+                TauriEvent::DragLeave,
+                move |_event: Event<serde_json::Value>| {
+                    (leave_handler.borrow_mut())(DragDrop::Leave);
+                },
+            )
+            .await?;
+        Ok(DragUnlisten {
+            enter,
+            over,
+            drop,
+            leave,
+        })
     }
 }
 
-/// A position represented in logical pixels.
-#[derive(Debug, Clone, PartialEq)]
-pub struct LogicalPosition(base::LogicalPosition);
+pub struct FocusUnlisten {
+    focus: Unlisten,
+    blur: Unlisten,
+}
 
-impl LogicalPosition {
-    pub fn new(x: i32, y: i32) -> Self {
-        Self(base::LogicalPosition::new(x, y))
-    }
-
-    pub fn from_physical(physical: impl Into<PhysicalPosition>, scale_factor: f64) -> Self {
-        physical.into().to_logical(scale_factor)
-    }
-
-    pub fn to_physical(self, scale_factor: f64) -> PhysicalPosition {
-        let x = self.x() as f64 * scale_factor;
-        let y = self.y() as f64 * scale_factor;
-
-        PhysicalPosition::new(x as i32, y as i32)
-    }
-
-    pub fn x(&self) -> i32 {
-        self.0.x()
-    }
-    pub fn set_x(&self, x: i32) {
-        self.0.set_x(x)
-    }
-    pub fn y(&self) -> i32 {
-        self.0.y()
-    }
-    pub fn set_y(&self, y: i32) {
-        self.0.set_y(y)
+impl FocusUnlisten {
+    pub async fn unregister(self) -> crate::Result<()> {
+        self.focus.unregister().await?;
+        self.blur.unregister().await?;
+        Ok(())
     }
 }
 
-impl From<LogicalPosition> for Position {
-    fn from(pos: LogicalPosition) -> Self {
-        Position::Logical(pos)
+pub struct DragUnlisten {
+    enter: Unlisten,
+    over: Unlisten,
+    drop: Unlisten,
+    leave: Unlisten,
+}
+
+impl DragUnlisten {
+    pub async fn unregister(self) -> crate::Result<()> {
+        self.enter.unregister().await?;
+        self.over.unregister().await?;
+        self.drop.unregister().await?;
+        self.leave.unregister().await?;
+        Ok(())
     }
 }
 
-/// A position represented in physical pixels.
-#[derive(Debug, Clone, PartialEq)]
-pub struct PhysicalPosition(base::PhysicalPosition);
-
-impl PhysicalPosition {
-    pub fn new(x: i32, y: i32) -> Self {
-        Self(base::PhysicalPosition::new(x, y))
-    }
-
-    #[inline]
-    pub fn from_logical(logical: impl Into<LogicalPosition>, scale_factor: f64) -> Self {
-        logical.into().to_physical(scale_factor)
-    }
-
-    #[inline]
-    pub fn to_logical(&self, scale_factor: f64) -> LogicalPosition {
-        let x = self.x() as f64 / scale_factor;
-        let y = self.y() as f64 / scale_factor;
-
-        LogicalPosition::new(x as i32, y as i32)
-    }
-
-    pub fn x(&self) -> i32 {
-        self.0.x()
-    }
-    pub fn set_x(&self, x: i32) {
-        self.0.set_x(x)
-    }
-    pub fn y(&self) -> i32 {
-        self.0.y()
-    }
-    pub fn set_y(&self, y: i32) {
-        self.0.set_y(y)
-    }
+/// Image argument for `set_icon`. A resource id, a file path, or raw bytes.
+#[derive(Clone, Debug, Serialize)]
+#[serde(untagged)]
+pub enum ImageRef<'a> {
+    Resource(u32),
+    Path(&'a str),
+    Bytes(&'a [u8]),
 }
 
-impl From<PhysicalPosition> for Position {
-    fn from(pos: PhysicalPosition) -> Self {
-        Position::Physical(pos)
-    }
+#[derive(Serialize)]
+struct LocalEvent<'a, T> {
+    event: &'a str,
+    id: i64,
+    payload: &'a T,
 }
 
-/// A size represented in logical pixels.
-#[derive(Debug, Clone, PartialEq)]
-pub struct LogicalSize(base::LogicalSize);
-
-impl LogicalSize {
-    pub fn new(x: u32, y: u32) -> Self {
-        Self(base::LogicalSize::new(x, y))
-    }
-
-    pub fn width(&self) -> u32 {
-        self.0.width()
-    }
-    pub fn set_width(&self, x: u32) {
-        self.0.set_width(x)
-    }
-    pub fn height(&self) -> u32 {
-        self.0.height()
-    }
-    pub fn set_height(&self, y: u32) {
-        self.0.set_height(y)
-    }
+fn is_local_event(event: &str) -> bool {
+    event == "tauri://created" || event == "tauri://error"
 }
 
-impl From<LogicalSize> for Size {
-    fn from(size: LogicalSize) -> Self {
-        Size::Logical(size)
-    }
+pub fn current_window() -> crate::Result<Window> {
+    Window::get_current()
 }
 
-/// A size represented in physical pixels.
-#[derive(Debug, Clone, PartialEq)]
-pub struct PhysicalSize(base::PhysicalSize);
-
-impl PhysicalSize {
-    pub fn new(x: u32, y: u32) -> Self {
-        Self(base::PhysicalSize::new(x, y))
-    }
-
-    pub fn to_logical(self, scale_factor: u32) -> LogicalSize {
-        LogicalSize(self.0.toLogical(scale_factor))
-    }
-
-    pub fn width(&self) -> u32 {
-        self.0.width()
-    }
-    pub fn set_width(&self, x: u32) {
-        self.0.set_width(x)
-    }
-    pub fn height(&self) -> u32 {
-        self.0.height()
-    }
-    pub fn set_height(&self, y: u32) {
-        self.0.set_height(y)
-    }
-}
-
-impl From<PhysicalSize> for Size {
-    fn from(size: PhysicalSize) -> Self {
-        Size::Physical(size)
-    }
-}
-
-/// Allows you to retrieve information about a given monitor.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Monitor(JsValue);
-
-impl Monitor {
-    /// Human-readable name of the monitor
-    pub fn name(&self) -> Option<String> {
-        let raw = js_sys::Reflect::get(&self.0, &JsValue::from_str("name")).unwrap();
-
-        raw.as_string()
-    }
-
-    /// The monitor's resolution.
-    pub fn size(&self) -> PhysicalSize {
-        let raw = js_sys::Reflect::get(&self.0, &JsValue::from_str("size")).unwrap();
-
-        PhysicalSize(raw.unchecked_into())
-    }
-
-    /// The Top-left corner position of the monitor relative to the larger full screen area.
-    pub fn position(&self) -> PhysicalPosition {
-        let raw = js_sys::Reflect::get(&self.0, &JsValue::from_str("position")).unwrap();
-
-        PhysicalPosition(raw.unchecked_into())
-    }
-
-    /// The scale factor that can be used to map physical pixels to logical pixels.
-    pub fn scale_factor(&self) -> u32 {
-        let raw = js_sys::Reflect::get(&self.0, &JsValue::from_str("size"))
-            .unwrap()
-            .as_f64()
-            .unwrap();
-
-        raw as u32
-    }
-}
-
-/// Get an instance of [`WebviewWindow`] for the current webview window.
-///
-/// # Example
-///
-/// ```rust,no_run
-/// use tauri_sys::window::current_window;
-///
-/// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
-/// let win = current_window().await?;
-/// # Ok(())
-/// # }
-/// ```
-pub fn current_window() -> WebviewWindow {
-    WebviewWindow(base::getCurrent())
-}
-
-/// Gets a list of instances of [`WebviewWindow`] for all available webview windows.
-///
-/// # Example
-///
-/// ```rust,no_run
-/// use tauri_sys::window::all_windows;
-/// use web_sys::console;
-///
-/// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
-/// let windows = all_windows().await?;
-///
-/// for win in windows {
-///     console::log_1(&format!("{:?}", win).into());
-/// }
-/// # Ok(())
-/// # }
-/// ```
-pub fn all_windows() -> impl IntoIterator<Item = WebviewWindow> {
-    let raw = base::getAll();
-
-    ArrayIterator::new(raw).map(|r| WebviewWindow(base::WebviewWindow::from(r)))
-}
-
-/// Returns the monitor on which the window currently resides.
-///
-/// Returns `None` if current monitor can't be detected.
-///
-/// # Example
-///
-/// ```rust,no_run
-/// use tauri_sys::window::current_monitor;
-///
-/// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
-/// let monitor = current_monitor().await?;
-/// # Ok(())
-/// # }
-/// ```
 pub async fn current_monitor() -> crate::Result<Option<Monitor>> {
-    let raw = base::currentMonitor().await?;
-
-    if raw.is_null() {
-        Ok(None)
-    } else {
-        Ok(Some(Monitor(raw)))
-    }
+    ipc::invoke_args("plugin:window|current_monitor").await
 }
 
-/// Returns the primary monitor of the system.
-///
-/// Returns `None` if it can't identify any monitor as a primary one.
-///
-/// # Example
-///
-/// ```rust,no_run
-/// use tauri_sys::window::primary_monitor;
-///
-/// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
-/// let monitor = primary_monitor().await?;
-/// # Ok(())
-/// # }
-/// ```
 pub async fn primary_monitor() -> crate::Result<Option<Monitor>> {
-    let raw = base::primaryMonitor().await?;
-
-    if raw.is_null() {
-        Ok(None)
-    } else {
-        Ok(Some(Monitor(raw)))
-    }
+    ipc::invoke_args("plugin:window|primary_monitor").await
 }
 
-/// Returns the list of all the monitors available on the system.
-///
-/// # Example
-///
-/// ```rust,no_run
-/// use tauri_sys::window::available_monitors;
-/// use web_sys::console;
-///
-/// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
-/// let monitors = available_monitors().await?;
-///
-/// for monitor in monitors {
-///     console::log_1(&format!("{:?}", monitor).into());
-/// }
-/// # Ok(())
-/// # }
-/// ```
-pub async fn available_monitors() -> crate::Result<impl Iterator<Item = Monitor>> {
-    let raw = base::availableMonitors().await?;
-    let raw = Array::try_from(raw).unwrap();
-
-    let monitors = ArrayIterator::new(raw).map(Monitor);
-
-    Ok(monitors)
+pub async fn monitor_from_point(x: f64, y: f64) -> crate::Result<Option<Monitor>> {
+    #[derive(Serialize)]
+    struct Args {
+        x: f64,
+        y: f64,
+    }
+    ipc::invoke("plugin:window|monitor_from_point", &Args { x, y }).await
 }
 
-mod base {
-    use js_sys::Array;
-    use wasm_bindgen::{
-        prelude::{wasm_bindgen, Closure},
-        JsValue,
-    };
+pub async fn available_monitors() -> crate::Result<Vec<Monitor>> {
+    ipc::invoke_args("plugin:window|available_monitors").await
+}
 
-    #[wasm_bindgen(module = "/src/scripts/api/window.js")]
-    extern "C" {
-        #[derive(Debug, Clone, PartialEq)]
-        pub type LogicalPosition;
-        #[wasm_bindgen(constructor)]
-        pub fn new(x: i32, y: i32) -> LogicalPosition;
-        #[wasm_bindgen(method, getter)]
-        pub fn x(this: &LogicalPosition) -> i32;
-        #[wasm_bindgen(method, setter)]
-        pub fn set_x(this: &LogicalPosition, x: i32);
-        #[wasm_bindgen(method, getter)]
-        pub fn y(this: &LogicalPosition) -> i32;
-        #[wasm_bindgen(method, setter)]
-        pub fn set_y(this: &LogicalPosition, y: i32);
-    }
-
-    #[wasm_bindgen(module = "/src/scripts/api/window.js")]
-    extern "C" {
-        #[derive(Debug, Clone, PartialEq)]
-        pub type PhysicalPosition;
-        #[wasm_bindgen(constructor)]
-        pub fn new(x: i32, y: i32) -> PhysicalPosition;
-        #[wasm_bindgen(method)]
-        pub fn toLogical(this: &PhysicalPosition, scaleFactor: i32) -> LogicalPosition;
-        #[wasm_bindgen(method, getter)]
-        pub fn x(this: &PhysicalPosition) -> i32;
-        #[wasm_bindgen(method, setter)]
-        pub fn set_x(this: &PhysicalPosition, x: i32);
-        #[wasm_bindgen(method, getter)]
-        pub fn y(this: &PhysicalPosition) -> i32;
-        #[wasm_bindgen(method, setter)]
-        pub fn set_y(this: &PhysicalPosition, y: i32);
-    }
-
-    #[wasm_bindgen(module = "/src/scripts/api/window.js")]
-    extern "C" {
-        #[derive(Debug, Clone, PartialEq)]
-        pub type LogicalSize;
-        #[wasm_bindgen(constructor)]
-        pub fn new(width: u32, height: u32) -> LogicalSize;
-        #[wasm_bindgen(method, getter)]
-        pub fn width(this: &LogicalSize) -> u32;
-        #[wasm_bindgen(method, setter)]
-        pub fn set_width(this: &LogicalSize, width: u32);
-        #[wasm_bindgen(method, getter)]
-        pub fn height(this: &LogicalSize) -> u32;
-        #[wasm_bindgen(method, setter)]
-        pub fn set_height(this: &LogicalSize, height: u32);
-    }
-
-    #[wasm_bindgen(module = "/src/scripts/api/window.js")]
-    extern "C" {
-        #[derive(Debug, Clone, PartialEq)]
-        pub type PhysicalSize;
-        #[wasm_bindgen(constructor)]
-        pub fn new(width: u32, height: u32) -> PhysicalSize;
-        #[wasm_bindgen(method)]
-        pub fn toLogical(this: &PhysicalSize, scaleFactor: u32) -> LogicalSize;
-        #[wasm_bindgen(method, getter)]
-        pub fn width(this: &PhysicalSize) -> u32;
-        #[wasm_bindgen(method, setter)]
-        pub fn set_width(this: &PhysicalSize, width: u32);
-        #[wasm_bindgen(method, getter)]
-        pub fn height(this: &PhysicalSize) -> u32;
-        #[wasm_bindgen(method, setter)]
-        pub fn set_height(this: &PhysicalSize, height: u32);
-    }
-
-    #[wasm_bindgen(module = "/src/scripts/api/window.js")]
-    extern "C" {
-        #[derive(Debug, Clone, PartialEq)]
-        pub type WebviewWindowHandle;
-        #[wasm_bindgen(constructor)]
-        pub fn new(label: &str) -> WebviewWindowHandle;
-        #[wasm_bindgen(method, catch)]
-        pub async fn listen(
-            this: &WebviewWindowHandle,
-            event: &str,
-            handler: &Closure<dyn FnMut(JsValue)>,
-        ) -> Result<JsValue, JsValue>;
-        #[wasm_bindgen(method, catch)]
-        pub async fn once(
-            this: &WebviewWindowHandle,
-            event: &str,
-            handler: &Closure<dyn FnMut(JsValue)>,
-        ) -> Result<JsValue, JsValue>;
-        #[wasm_bindgen(method, catch)]
-        pub async fn emit(
-            this: &WebviewWindowHandle,
-            event: &str,
-            payload: JsValue,
-        ) -> Result<(), JsValue>;
-    }
-
-    #[wasm_bindgen(module = "/src/scripts/api/window.js")]
-    extern "C" {
-        #[wasm_bindgen(extends = WebviewWindowHandle)]
-        #[derive(Debug, Clone, PartialEq)]
-        pub type WindowManager;
-        #[wasm_bindgen(constructor)]
-        pub fn new(label: &str) -> WindowManager;
-        #[wasm_bindgen(method, getter)]
-        pub fn label(this: &WindowManager) -> String;
-        #[wasm_bindgen(method, catch)]
-        pub async fn scaleFactor(this: &WindowManager) -> Result<JsValue, JsValue>;
-        #[wasm_bindgen(method, catch)]
-        pub async fn basePosition(this: &WindowManager) -> Result<JsValue, JsValue>;
-        #[wasm_bindgen(method, catch)]
-        pub async fn outerPosition(this: &WindowManager) -> Result<JsValue, JsValue>;
-        #[wasm_bindgen(method, catch)]
-        pub async fn baseSize(this: &WindowManager) -> Result<JsValue, JsValue>;
-        #[wasm_bindgen(method, catch)]
-        pub async fn outerSize(this: &WindowManager) -> Result<JsValue, JsValue>;
-        #[wasm_bindgen(method, catch)]
-        pub async fn isFullscreen(this: &WindowManager) -> Result<JsValue, JsValue>;
-        #[wasm_bindgen(method, catch)]
-        pub async fn isMaximized(this: &WindowManager) -> Result<JsValue, JsValue>;
-        #[wasm_bindgen(method, catch)]
-        pub async fn isDecorated(this: &WindowManager) -> Result<JsValue, JsValue>;
-        #[wasm_bindgen(method, catch)]
-        pub async fn isResizable(this: &WindowManager) -> Result<JsValue, JsValue>;
-        #[wasm_bindgen(method, catch)]
-        pub async fn isVisible(this: &WindowManager) -> Result<JsValue, JsValue>;
-        #[wasm_bindgen(method, catch)]
-        pub async fn theme(this: &WindowManager) -> Result<JsValue, JsValue>;
-        #[wasm_bindgen(method, catch)]
-        pub async fn center(this: &WindowManager) -> Result<(), JsValue>;
-        #[wasm_bindgen(method, catch)]
-        pub async fn requestUserAttention(
-            this: &WindowManager,
-            requestType: u32,
-        ) -> Result<(), JsValue>;
-        #[wasm_bindgen(method, catch)]
-        pub async fn setResizable(this: &WindowManager, resizable: bool) -> Result<(), JsValue>;
-        #[wasm_bindgen(method, catch)]
-        pub async fn setTitle(this: &WindowManager, title: &str) -> Result<(), JsValue>;
-        #[wasm_bindgen(method, catch)]
-        pub async fn maximize(this: &WindowManager) -> Result<(), JsValue>;
-        #[wasm_bindgen(method, catch)]
-        pub async fn unmaximize(this: &WindowManager) -> Result<(), JsValue>;
-        #[wasm_bindgen(method, catch)]
-        pub async fn toggleMaximize(this: &WindowManager) -> Result<(), JsValue>;
-        #[wasm_bindgen(method, catch)]
-        pub async fn minimize(this: &WindowManager) -> Result<(), JsValue>;
-        #[wasm_bindgen(method, catch)]
-        pub async fn unminimize(this: &WindowManager) -> Result<(), JsValue>;
-        #[wasm_bindgen(method, catch)]
-        pub async fn show(this: &WindowManager) -> Result<(), JsValue>;
-        #[wasm_bindgen(method, catch)]
-        pub async fn hide(this: &WindowManager) -> Result<(), JsValue>;
-        #[wasm_bindgen(method, catch)]
-        pub async fn close(this: &WindowManager) -> Result<(), JsValue>;
-        #[wasm_bindgen(method, catch)]
-        pub async fn setDecorations(this: &WindowManager, decorations: bool)
-            -> Result<(), JsValue>;
-        #[wasm_bindgen(method, catch)]
-        pub async fn setAlwaysOnTop(this: &WindowManager, alwaysOnTop: bool)
-            -> Result<(), JsValue>;
-        #[wasm_bindgen(method, js_name = setSize, catch)]
-        pub async fn setSizePhysical(
-            this: &WindowManager,
-            size: PhysicalSize,
-        ) -> Result<(), JsValue>;
-        #[wasm_bindgen(method, js_name = setSize, catch)]
-        pub async fn setSizeLogical(this: &WindowManager, size: LogicalSize)
-            -> Result<(), JsValue>;
-        #[wasm_bindgen(method, js_name = setMinSize, catch)]
-        pub async fn setMinSizePhysical(
-            this: &WindowManager,
-            size: Option<PhysicalSize>,
-        ) -> Result<(), JsValue>;
-        #[wasm_bindgen(method, js_name = setMinSize, catch)]
-        pub async fn setMinSizeLogical(
-            this: &WindowManager,
-            size: Option<LogicalSize>,
-        ) -> Result<(), JsValue>;
-        #[wasm_bindgen(method, js_name = setMaxSize, catch)]
-        pub async fn setMaxSizePhysical(
-            this: &WindowManager,
-            size: Option<PhysicalSize>,
-        ) -> Result<(), JsValue>;
-        #[wasm_bindgen(method, js_name = setMinSize, catch)]
-        pub async fn setMaxSizeLogical(
-            this: &WindowManager,
-            size: Option<LogicalSize>,
-        ) -> Result<(), JsValue>;
-        #[wasm_bindgen(method, js_name = setPosition, catch)]
-        pub async fn setPositionPhysical(
-            this: &WindowManager,
-            position: PhysicalPosition,
-        ) -> Result<(), JsValue>;
-        #[wasm_bindgen(method, js_name = setPosition, catch)]
-        pub async fn setPositionLogical(
-            this: &WindowManager,
-            position: LogicalPosition,
-        ) -> Result<(), JsValue>;
-        #[wasm_bindgen(method, catch)]
-        pub async fn setFullscreen(this: &WindowManager, fullscreen: bool) -> Result<(), JsValue>;
-        #[wasm_bindgen(method, catch)]
-        pub async fn setFocus(this: &WindowManager) -> Result<(), JsValue>;
-        #[wasm_bindgen(method, catch)]
-        pub async fn setIcon(this: &WindowManager, icon: &[u8]) -> Result<(), JsValue>;
-        #[wasm_bindgen(method, catch)]
-        pub async fn setSkipTaskbar(this: &WindowManager, skip: bool) -> Result<(), JsValue>;
-        #[wasm_bindgen(method, catch)]
-        pub async fn setCursorGrab(this: &WindowManager, grab: bool) -> Result<(), JsValue>;
-        #[wasm_bindgen(method, catch)]
-        pub async fn setCursorVisible(this: &WindowManager, visible: bool) -> Result<(), JsValue>;
-        #[wasm_bindgen(method, catch)]
-        pub async fn setCursorIcon(this: &WindowManager, icon: &str) -> Result<(), JsValue>;
-        #[wasm_bindgen(method, js_name = setCursorPosition, catch)]
-        pub async fn setCursorPositionPhysical(
-            this: &WindowManager,
-            position: PhysicalPosition,
-        ) -> Result<(), JsValue>;
-        #[wasm_bindgen(method, js_name = setCursorPosition, catch)]
-        pub async fn setCursorPositionLogical(
-            this: &WindowManager,
-            position: LogicalPosition,
-        ) -> Result<(), JsValue>;
-        #[wasm_bindgen(method, catch)]
-        pub async fn setIgnoreCursorEvents(
-            this: &WindowManager,
-            ignore: bool,
-        ) -> Result<(), JsValue>;
-        #[wasm_bindgen(method, catch)]
-        pub async fn startDragging(this: &WindowManager) -> Result<(), JsValue>;
-    }
-
-    #[wasm_bindgen(module = "/src/scripts/api/window.js")]
-    extern "C" {
-        #[wasm_bindgen(extends = WindowManager)]
-        #[derive(Debug, Clone, PartialEq)]
-        pub type WebviewWindow;
-        #[wasm_bindgen(constructor)]
-        pub fn new(label: &str, options: JsValue) -> WebviewWindow;
-        #[wasm_bindgen(static_method_of = WebviewWindow)]
-        pub fn getByLabel(label: &str) -> Option<WebviewWindow>;
-    }
-
-    #[wasm_bindgen(module = "/src/scripts/api/window.js")]
-    extern "C" {
-        pub fn getCurrent() -> WebviewWindow;
-        pub fn getAll() -> Array;
-        #[wasm_bindgen(catch)]
-        pub async fn currentMonitor() -> Result<JsValue, JsValue>;
-        #[wasm_bindgen(catch)]
-        pub async fn primaryMonitor() -> Result<JsValue, JsValue>;
-        #[wasm_bindgen(catch)]
-        pub async fn availableMonitors() -> Result<JsValue, JsValue>;
-    }
+pub async fn cursor_position() -> crate::Result<PhysicalPosition> {
+    ipc::invoke_args("plugin:window|cursor_position").await
 }

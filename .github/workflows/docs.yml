@@ -1,0 +1,70 @@
+name: Docs
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache
+        uses: Swatinem/rust-cache@v2
+
+      - name: Rustdoc
+        run: cargo doc --all-features --no-deps
+
+      - name: Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
+
+      - name: Install docs
+        working-directory: docs
+        run: npm ci
+
+      - name: Build Starlight
+        working-directory: docs
+        env:
+          DOCS_BASE: /tauri-wasm
+        run: npm run build
+
+      - name: Attach rustdoc
+        run: |
+          mkdir -p docs/dist/rustdoc
+          cp -a target/doc/. docs/dist/rustdoc/
+          printf '<meta http-equiv="refresh" content="0; url=tauri_wasm_rs/">\n' > docs/dist/rustdoc/index.html
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4

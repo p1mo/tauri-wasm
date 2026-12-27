@@ -1,0 +1,41 @@
+[package]
+name = "tauri-wasm-example"
+version = "0.2.0"
+description = "Sycamore example for tauri-wasm-rs"
+edition = "2024"
+rust-version = "1.94"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2.8.1", features = [] }
+
+[dependencies]
+base64 = "0.22"
+serde = { version = "1", features = ["derive"] }
+sha1 = "0.10"
+tauri = { version = "2.13.1", features = [] }
+tauri-plugin-autostart = "2.7.0"
+tauri-plugin-biometric = "2.5.0"
+tauri-plugin-cli = "2.5.0"
+tauri-plugin-clipboard-manager = "2.5.0"
+tauri-plugin-deep-link = "2.6.3"
+tauri-plugin-dialog = "2.9.0"
+tauri-plugin-fs = "2.8.0"
+tauri-plugin-geolocation = "2.5.0"
+tauri-plugin-global-shortcut = "2.4.1"
+tauri-plugin-haptics = "2.4.2"
+tauri-plugin-http = "2.10.0"
+tauri-plugin-log = "2.10.2"
+tauri-plugin-notification = "2.8.1"
+tauri-plugin-opener = "2.7.3"
+tauri-plugin-os = "2.4.0"
+tauri-plugin-positioner = "2.4.0"
+tauri-plugin-process = "2.4.0"
+tauri-plugin-shell = "2.6.0"
+tauri-plugin-sql = { version = "2.7.0", features = ["sqlite"] }
+tauri-plugin-store = "2.5.1"
+tauri-plugin-stronghold = "2.4.0"
+tauri-plugin-updater = "2.14.1"
+tauri-plugin-upload = "2.5.0"
+tauri-plugin-websocket = "2.5.1"
+tauri-plugin-window-state = "2.5.1"
