@@ -506,9 +506,13 @@ pub fn current_webview_label() -> Result<String, Error> {
 pub fn current_webview_window_label() -> Result<String, Error> {
     let metadata = prop(&internals()?, "metadata")?;
     let webview = prop(&metadata, "currentWebview")?;
-    prop(&webview, "windowLabel")?
-        .as_string()
-        .ok_or_else(|| Error::Command("current webview window label is missing".into()))
+    if let Ok(value) = prop(&webview, "windowLabel") {
+        if let Some(label) = value.as_string().filter(|label| !label.is_empty()) {
+            return Ok(label);
+        }
+    }
+    // Tauri 2 only publishes `currentWebview.label`. The owning window is `currentWindow`.
+    current_window_label()
 }
 
 pub fn path_sep() -> Result<String, Error> {
