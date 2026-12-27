@@ -1,37 +1,129 @@
 ---
-title: Shell and opener
-description: Run a program, spawn a sidecar, or open a path.
+title: Shell
+description: "program is the command name in the shell scope, not a raw path."
+sidebar:
+  order: 20
 ---
 
-## Shell
+`program` is the command name in the shell scope, not a raw path.
 
-Feature: `shell`. The host capability has to allow the program name and the arguments.
+Import `tauri_wasm_rs::plugin::shell`. Feature `shell`. Linux, macOS, Windows. End-to-end: the real app must pass.
 
 ```rust
 use tauri_wasm_rs::plugin::shell::Command;
 
-let output = Command::new("echo", ["hello"]).execute().await?;
-assert_eq!(output.code, Some(0));
-
-let child = Command::sidecar("bin", ["--flag"]).spawn(|event| {
-    let _ = event;
-}).await?;
-child.write(&"hi").await?;
-child.kill().await?;
+let output = Command::new("echo", ["tauri-wasm"]).execute().await?;
 ```
 
-`execute` waits and returns `Output` (`code`, `signal`, `stdout`, `stderr`). `spawn` returns a `Child` and a channel of events. `kill` sends `plugin:shell|kill` with `cmd: "killChild"`.
+## Commands
 
-`shell::open(path, with)` opens a path with an optional program. That is not the opener plugin.
+- `plugin:shell|execute`
+- `plugin:shell|spawn`
+- `plugin:shell|stdin_write`
+- `plugin:shell|kill`
+- `plugin:shell|open`
 
-## Opener
+## Functions
 
-Feature: `opener`.
+### `SpawnOptions::sidecar`
 
 ```rust
-use tauri_wasm_rs::plugin::opener;
+pub fn sidecar() -> Self
+```
 
-opener::open_url("https://example.test", None).await?;
-opener::open_path("/tmp/notes.txt", Some("xdg-open")).await?;
-opener::reveal_item_in_dir(&["/tmp/notes.txt"]).await?;
+### `Command::new`
+
+```rust
+pub fn new( program: impl Into<String>, args: impl IntoIterator<Item = impl Into<String>>, ) -> Self
+```
+
+### `Command::sidecar`
+
+```rust
+pub fn sidecar( program: impl Into<String>, args: impl IntoIterator<Item = impl Into<String>>, ) -> Self
+```
+
+### `Command::options`
+
+```rust
+pub fn options(mut self, options: SpawnOptions) -> Self
+```
+
+### `Command::execute`
+
+```rust
+pub async fn execute(&self) -> crate::Result<Output>
+```
+
+### `Command::spawn`
+
+```rust
+pub async fn spawn<F>(self, mut on_event: F) -> crate::Result<Child> where F: FnMut(Value) + 'static,
+```
+
+### `Child::write`
+
+```rust
+pub async fn write<B: Serialize>(&self, buffer: &B) -> crate::Result<()>
+```
+
+### `Child::kill`
+
+```rust
+pub async fn kill(self) -> crate::Result<()>
+```
+
+### `open`
+
+```rust
+pub async fn open(path: &str, open_with: Option<&str>) -> crate::Result<()>
+```
+
+## Types
+
+### `SpawnOptions`
+
+```rust
+pub struct SpawnOptions {
+#[serde(skip_serializing_if = "Option::is_none")]
+pub cwd: Option<String>,
+#[serde(skip_serializing_if = "Option::is_none")]
+pub env: Option<BTreeMap<String, String>>,
+#[serde(skip_serializing_if = "Option::is_none")]
+pub encoding: Option<String>,
+#[serde(skip_serializing_if = "Option::is_none")]
+pub process_group: Option<bool>,
+#[serde(skip_serializing_if = "is_false")]
+pub sidecar: bool,
+}
+```
+
+### `Output`
+
+```rust
+pub struct Output {
+pub code: Option<i32>,
+pub signal: Option<i32>,
+pub stdout: Value,
+pub stderr: Value,
+}
+```
+
+### `Command`
+
+```rust
+pub struct Command {
+program: String,
+args: Vec<String>,
+options: SpawnOptions,
+}
+```
+
+### `Child`
+
+```rust
+pub struct Child {
+pub pid: u32,
+_events: Channel<Value>,
+}
 ```
