@@ -1,0 +1,53 @@
+:root {
+  --sl-font: "IBM Plex Sans", "Avenir Next", "Segoe UI", sans-serif;
+  --sl-font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --sl-color-accent-low: #3a2418;
+  --sl-color-accent: #e36a2e;
+  --sl-color-accent-high: #ffd7bf;
+  --sl-color-white: #f6efe6;
+  --sl-color-gray-1: #efe4d6;
+  --sl-color-gray-2: #cbbba8;
+  --sl-color-gray-3: #8d7968;
+  --sl-color-gray-4: #4a3b32;
+  --sl-color-gray-5: #2a211c;
+  --sl-color-gray-6: #1c1613;
+  --sl-color-black: #120e0c;
+  --sl-color-bg: #120e0c;
+  --sl-color-bg-nav: #181310;
+  --sl-color-bg-sidebar: #161210;
+  --sl-color-hairline-light: #3a2d26;
+  --sl-color-hairline: #2c221c;
+}
+
+:root[data-theme='light'] {
+  --sl-color-accent-low: #ffd8c4;
+  --sl-color-accent: #c24e18;
+  --sl-color-accent-high: #4a2414;
+  --sl-color-white: #241811;
+  --sl-color-gray-1: #3a2a22;
+  --sl-color-gray-2: #5c4638;
+  --sl-color-gray-3: #8a6d5a;
+  --sl-color-gray-4: #d9c7b6;
+  --sl-color-gray-5: #f3e7da;
+  --sl-color-gray-6: #faf4ee;
+  --sl-color-black: #fffaf5;
+  --sl-color-bg: #fffaf5;
+  --sl-color-bg-nav: #fff7f0;
+  --sl-color-bg-sidebar: #fff7f0;
+  --sl-color-hairline-light: #eadccf;
+  --sl-color-hairline: #e4d3c4;
+}
+
+header.header {
+  border-bottom: 1px solid var(--sl-color-hairline);
+}
+
+.hero {
+  background:
+    radial-gradient(900px 420px at 10% -10%, rgba(227, 106, 46, 0.28), transparent 60%),
+    radial-gradient(700px 380px at 90% 0%, rgba(243, 230, 212, 0.08), transparent 55%);
+}
+
+.sl-markdown-content code:not(:where(.code-block code)) {
+  border-color: var(--sl-color-hairline-light);
+}

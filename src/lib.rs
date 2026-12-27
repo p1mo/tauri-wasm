@@ -139,3 +139,8 @@ impl From<wasm_bindgen::JsValue> for Error {
         }
     }
 }
+
+/// Drives every public module through a fake `__TAURI_INTERNALS__`.
+/// Run it with `wasm-pack test --node --features e2e`.
+#[cfg(all(test, target_arch = "wasm32", feature = "e2e"))]
+mod e2e;
