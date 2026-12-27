@@ -54,8 +54,14 @@ export default defineConfig({
       customCss: ['./src/styles/custom.css'],
       components: {
         Search: './src/components/Search.astro',
+        Hero: './src/components/Hero.astro',
+        PageTitle: './src/components/PageTitle.astro',
       },
       pagefind: false,
+      expressiveCode: {
+        themes: ['github-dark-default', 'github-light-default'],
+        styleOverrides: { borderRadius: '0.7rem', borderColor: 'var(--sl-color-hairline-light)', codeFontFamily: 'var(--sl-font-mono)', codeFontSize: '0.84rem' },
+      },
       head: [
         { tag: 'link', attrs: { rel: 'preconnect', href: 'https://fonts.googleapis.com' } },
         { tag: 'link', attrs: { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: true } },

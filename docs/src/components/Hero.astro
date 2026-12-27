@@ -1,0 +1,22 @@
+---
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+---
+<div class="home-hero">
+  <div>
+    <h1 id="_top" data-page-title>Call Tauri from <em>Rust</em>, inside the webview.</h1>
+    <p><code>tauri-wasm-rs</code> gives your wasm frontend typed Rust bindings for the Tauri 2 core API and plugins. No JavaScript guest bundle, no esbuild, no <code>withGlobalTauri</code>.</p>
+    <div class="actions">
+      <a href={`${base}start/`}>Install the crate</a>
+      <a href="https://github.com/p1mo/tauri-wasm">View source</a>
+    </div>
+  </div>
+  <figure class="ipc" aria-label="How a call reaches Tauri">
+    <ol>
+      <li style="--c:var(--rust)"><b>Your Rust, compiled to wasm</b>get_name().await</li>
+      <li style="--c:var(--rust)"><b>tauri_wasm_rs::api::app</b>plugin:app|name</li>
+      <li style="--c:var(--teal)"><b>Injected by the Tauri runtime</b>__TAURI_INTERNALS__.invoke()</li>
+      <li style="--c:var(--teal)"><b>Tauri host process</b>checks capabilities, runs the command</li>
+    </ol>
+    <figcaption>The response returns through the same promise and is deserialized into a Rust type.</figcaption>
+  </figure>
+</div>
