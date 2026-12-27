@@ -1,22 +1,22 @@
 :root {
   --sl-font: "IBM Plex Sans", "Avenir Next", "Segoe UI", sans-serif;
   --sl-font-mono: "IBM Plex Mono", ui-monospace, monospace;
-  --sl-color-accent-low: #1c4f47;
-  --sl-color-accent: #3e8e7e;
-  --sl-color-accent-high: #e4eeea;
-  --sl-color-white: #e4eeea;
-  --sl-color-gray-1: #e4eeea;
-  --sl-color-gray-2: #a9cdb8;
-  --sl-color-gray-3: #7eae9c;
-  --sl-color-gray-4: #2f6d61;
-  --sl-color-gray-5: #1d5249;
-  --sl-color-gray-6: #18443d;
-  --sl-color-black: #0d2c28;
-  --sl-color-bg: #123b36;
-  --sl-color-bg-nav: #0f332f;
-  --sl-color-bg-sidebar: #0f332f;
-  --sl-color-hairline-light: #2a645b;
-  --sl-color-hairline: #1e4e47;
+  --sl-color-accent-low: #5c3e28;
+  --sl-color-accent: #c18652;
+  --sl-color-accent-high: #ffeed9;
+  --sl-color-white: #ffeed9;
+  --sl-color-gray-1: #ffeed9;
+  --sl-color-gray-2: #e9c5a2;
+  --sl-color-gray-3: #c18652;
+  --sl-color-gray-4: #3d7384;
+  --sl-color-gray-5: #245566;
+  --sl-color-gray-6: #163f4b;
+  --sl-color-black: #102f38;
+  --sl-color-bg: #1a4c59;
+  --sl-color-bg-nav: #143e49;
+  --sl-color-bg-sidebar: #143e49;
+  --sl-color-hairline-light: #2d6474;
+  --sl-color-hairline: #1f5260;
   --sl-content-width: 48rem;
   --sl-sidebar-width: 18rem;
   --sl-nav-height: 4.25rem;
@@ -26,22 +26,22 @@
 }
 
 :root[data-theme='light'] {
-  --sl-color-accent-low: #a9cdb8;
-  --sl-color-accent: #3e8e7e;
-  --sl-color-accent-high: #123b36;
-  --sl-color-white: #123b36;
-  --sl-color-gray-1: #123b36;
-  --sl-color-gray-2: #1d5249;
-  --sl-color-gray-3: #3e8e7e;
-  --sl-color-gray-4: #a9cdb8;
-  --sl-color-gray-5: #d5e6de;
-  --sl-color-gray-6: #edf4f1;
-  --sl-color-black: #f7fbf9;
-  --sl-color-bg: #e4eeea;
-  --sl-color-bg-nav: #f4f8f6;
-  --sl-color-bg-sidebar: #f4f8f6;
-  --sl-color-hairline-light: #c5ddd2;
-  --sl-color-hairline: #a9cdb8;
+  --sl-color-accent-low: #e9c5a2;
+  --sl-color-accent: #c18652;
+  --sl-color-accent-high: #1a4c59;
+  --sl-color-white: #1a4c59;
+  --sl-color-gray-1: #1a4c59;
+  --sl-color-gray-2: #245868;
+  --sl-color-gray-3: #c18652;
+  --sl-color-gray-4: #e9c5a2;
+  --sl-color-gray-5: #f3dcc4;
+  --sl-color-gray-6: #fff6ea;
+  --sl-color-black: #fff8ee;
+  --sl-color-bg: #ffeed9;
+  --sl-color-bg-nav: #fff6ea;
+  --sl-color-bg-sidebar: #fff6ea;
+  --sl-color-hairline-light: #f3dcc4;
+  --sl-color-hairline: #e9c5a2;
 }
 
 header.header {
@@ -142,8 +142,8 @@ header.header {
   max-width: 44rem;
   padding: clamp(3.4rem, 8vw, 6rem) 0 clamp(1.4rem, 3vw, 2.2rem);
   background:
-    radial-gradient(640px 280px at 0% 0%, rgba(62, 142, 126, 0.34), transparent 70%),
-    radial-gradient(420px 220px at 80% 20%, rgba(169, 205, 184, 0.16), transparent 70%);
+    radial-gradient(640px 280px at 0% 0%, rgba(193, 134, 82, 0.38), transparent 70%),
+    radial-gradient(420px 220px at 80% 20%, rgba(233, 197, 162, 0.2), transparent 70%);
 }
 
 [data-has-hero] .hero .stack,
@@ -199,7 +199,7 @@ header.header {
   border-radius: 1rem;
   padding: 1.25rem 1.3rem 1.35rem;
   background:
-    linear-gradient(180deg, rgba(62, 142, 126, 0.16), transparent 46%),
+    linear-gradient(180deg, rgba(193, 134, 82, 0.18), transparent 46%),
     var(--sl-color-black);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
 }
