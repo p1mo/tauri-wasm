@@ -57,7 +57,7 @@ fn handle(mut stream: TcpStream) {
     }
     let path = head.split_whitespace().nth(1).unwrap_or("/");
     let payload: &[u8] = if path.starts_with("/update.json") {
-        br#"{"version":"0.0.0"}"#
+        br#"{"version":"0.0.0","notes":"e2e","url":"http://127.0.0.1:17321/e2e.bin","signature":"e2e"}"#
     } else if path.starts_with("/upload") {
         b"uploaded"
     } else {
