@@ -13,6 +13,8 @@ export const prerender = true;
 
 function plain(markdown: string) {
   return markdown
+    .replace(/^import .*$/gm, '')
+    .replace(/<\/?[A-Za-z][^>\n]*>/g, (tag) => (/^<\/?(div|h3|p|a|b|strong|span|code|Steps)\b/.test(tag) ? ' ' : tag))
     .replace(/```/g, ' ')
     .replace(/^#{1,6}\s+/gm, '')
     .replace(/\s+/g, ' ')

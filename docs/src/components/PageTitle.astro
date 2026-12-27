@@ -1,0 +1,8 @@
+---
+const { entry, sidebar } = Astro.locals.starlightRoute;
+const has = (e: any): boolean => (e.type === 'link' ? e.isCurrent : e.entries.some(has));
+const group = sidebar.find((e) => e.type === 'group' && has(e));
+---
+{group && <p class="crumbs">{group.label} /</p>}
+<h1 id="_top">{entry.data.title}</h1>
+<style>h1{margin:0 0 .25rem;font-size:clamp(1.9rem,4vw,2.5rem);line-height:1.15;color:var(--sl-color-white)}</style>
