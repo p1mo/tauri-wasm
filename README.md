@@ -1,69 +1,37 @@
-<a href="https://github.com/p1mo/tauri-wasm"><img src=".github/banner.png" alt="tauri-wasm banner" /></a>
-
-<h3 align="center">
-    Pure Rust bindings for the
-    <a href="https://v2.tauri.app/reference/javascript/api/">Tauri v2</a>
-    API and plugins
-</h3>
-
 <p align="center">
-    Commands go through <code>globalThis.__TAURI_INTERNALS__</code>, which the Tauri runtime injects into every webview.
-    This crate ships no JavaScript or TypeScript, and it does <strong>not</strong> need <code>app.withGlobalTauri</code>.
+  <a href="https://github.com/p1mo/tauri-wasm">
+    <img src=".github/banner.png" alt="tauri-wasm" width="100%">
+  </a>
 </p>
 
----
+<p align="center">
+  <b>The Tauri 2 API, in Rust, inside the webview.</b><br>
+  No JavaScript. No <code>withGlobalTauri</code>. IPC goes through <code>__TAURI_INTERNALS__</code>.
+</p>
 
-<div align="center">
-    <a href="https://p1mo.github.io/tauri-wasm/">
-        <img src="https://img.shields.io/badge/guide-github%20pages-6DA4AA" alt="guide">
-    </a>
-    <a href="https://p1mo.github.io/tauri-wasm/rustdoc/tauri_wasm_rs/">
-        <img src="https://img.shields.io/badge/rustdoc-github%20pages-6DA4AA" alt="rustdoc">
-    </a>
-    <a href="https://docs.rs/tauri-wasm-rs">
-        <img src="https://img.shields.io/badge/docs.rs-0.2-6DA4AA" alt="docs.rs">
-    </a>
-    <a href="LICENSE_MIT"><img src="https://img.shields.io/badge/license-MIT-0084ff" alt="MIT"></a>
-    <a href="LICENSE_APACHE-2.0"><img src="https://img.shields.io/badge/license-APACHE--2.0-0084ff" alt="Apache-2.0"></a>
-    <a href="https://crates.io/crates/tauri-wasm-rs"><img src="https://img.shields.io/crates/v/tauri-wasm-rs?style=flat-square" alt="crates.io"></a>
-</div>
+<p align="center">
+  <a href="https://p1mo.github.io/tauri-wasm/"><img src="https://img.shields.io/badge/Guide-Starlight-2E9A8F?style=for-the-badge&labelColor=1B2430&logo=astro&logoColor=white" alt="guide"></a>
+  <a href="https://p1mo.github.io/tauri-wasm/rustdoc/tauri_wasm_rs/"><img src="https://img.shields.io/badge/Rustdoc-Pages-6C8CFF?style=for-the-badge&labelColor=1B2430&logo=githubpages&logoColor=white" alt="rustdoc"></a>
+  <a href="https://docs.rs/tauri-wasm-rs"><img src="https://img.shields.io/badge/docs.rs-0.2-E05D26?style=for-the-badge&labelColor=1B2430&logo=rust&logoColor=white" alt="docs.rs"></a>
+  <a href="https://crates.io/crates/tauri-wasm-rs"><img src="https://img.shields.io/badge/crates.io-v0.2.0-C45A28?style=for-the-badge&labelColor=1B2430&logo=rust&logoColor=white" alt="crates.io"></a>
+  <a href="LICENSE_MIT"><img src="https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-3B6FE0?style=for-the-badge&labelColor=1B2430" alt="license"></a>
+</p>
 
-<div align="center">
-    <img src="https://img.shields.io/badge/API_Version-2.13.1-FE7A36" alt="Tauri 2.13.1">
-    <img src="https://img.shields.io/badge/rust--version-1.85-FE7A36" alt="Rust 1.85">
-    <img src="https://img.shields.io/badge/tauri--wasm--rs-unofficial-FE7A36" alt="unofficial">
-</div>
-
-The crates.io name is `tauri-wasm-rs`. The import path is `tauri_wasm_rs`. Rust **1.85**, edition 2024. Unofficial: this is not a Tauri project.
+<p align="center"><img src="https://img.shields.io/badge/Tauri-2.13.1-FFC131?style=flat-square&labelColor=1B2430&logo=tauri&logoColor=white" alt="Tauri 2.13.1"> <img src="https://img.shields.io/badge/Rust-1.85-E05D26?style=flat-square&labelColor=1B2430&logo=rust&logoColor=white" alt="Rust 1.85"> <img src="https://img.shields.io/badge/WASM-pure%20Rust-654FF0?style=flat-square&labelColor=1B2430&logo=webassembly&logoColor=white" alt="pure Rust"> <img src="https://img.shields.io/badge/status-unofficial-8B9CB3?style=flat-square&labelColor=1B2430" alt="unofficial"></p>
 
 ## Install
 
-There are no default features. Enable the modules you call. `all` is the core API. `plugin-all` is every plugin — skip it unless the Tauri app registered all of them. `deep-link`, `log`, and `store` also enable `event`.
-
-A plugin feature only reaches a plugin the **Rust** side registered. `fs` here does nothing if `tauri-plugin-fs` is not in the app.
+No default features. Turn on what you call. `all` is the core API. `plugin-all` is every plugin.
 
 ```toml
 [dependencies]
-tauri-wasm-rs = { git = "https://github.com/p1mo/tauri-wasm", features = [
-    "app",
-    "window",
-    "fs",
-] }
+tauri-wasm-rs = { git = "https://github.com/p1mo/tauri-wasm", features = ["app", "window", "fs"] }
 wasm-bindgen-futures = "0.4"
 ```
 
-Everything, if you really mean everything:
+Published form, once 0.2 is on crates.io: `tauri-wasm-rs = { version = "0.2", features = ["app"] }`.
 
-```toml
-tauri-wasm-rs = { git = "https://github.com/p1mo/tauri-wasm", features = [
-    "all",        # core API. prefer the modules you actually call
-    "plugin-all", # every plugin. large
-] }
-```
-
-Once `0.2` is on crates.io: `tauri-wasm-rs = { version = "0.2", features = ["app"] }`.
-
-## Usage
+## Use
 
 ```rust
 use tauri_wasm_rs::api::app::{get_name, get_version};
@@ -73,544 +41,88 @@ use wasm_bindgen_futures::spawn_local;
 fn main() {
     spawn_local(async move {
         let name = get_name().await.unwrap();
-        let version = get_version().await.unwrap();
-        console::log(&format!("name: {name}, version: {version}"));
+        let version = get_version().await.unwrap(); // semver::Version
+        console::log(&format!("{name} {version}"));
     });
 }
 ```
 
-`get_version` and `get_tauri_version` return `semver::Version`, not `String`. Both need the `app` feature.
-
-`listen` returns an `Unlisten` guard. Drop it to unsubscribe. `listen_stream` (feature `event`) is the `Stream` API. Channels serialize as the `__CHANNEL__:<id>` token Tauri already understands. Dropping `Unlisten`, `Channel`, or a response body unregisters the callback or closes the resource.
-
-`js::console` binds the browser `console` object. It is not Tauri glue, and it is always available.
-
-```rust
-use tauri_wasm_rs::js::console;
-
-fn main() {
-    console::log("Something to log.");
-}
-```
-
-## Docs
-
-The handbook is a [Starlight site](https://p1mo.github.io/tauri-wasm/). [Rustdoc](https://p1mo.github.io/tauri-wasm/rustdoc/tauri_wasm_rs/) is published beside it (the 0.1 URL `/tauri_wasm` was the old crate name). The same rustdoc is what [docs.rs](https://docs.rs/tauri-wasm-rs) will serve after publish. [`.github/workflows/docs.yml`](.github/workflows/docs.yml) builds both on `main`.
-
-| | |
-| --- | --- |
-| [Start](https://p1mo.github.io/tauri-wasm/start/) | add the crate to a Tauri webview |
-| [Migrate](https://p1mo.github.io/tauri-wasm/migrate/) | 0.1 to 0.2 |
-| [IPC](https://p1mo.github.io/tauri-wasm/ipc/) | invoke, channels, resources |
-| [Testing](https://p1mo.github.io/tauri-wasm/testing/) | `mock_ipc` and the e2e suite |
-| [API](https://p1mo.github.io/tauri-wasm/api/app/) | app, window, events, path, menu |
-| [Plugins](https://p1mo.github.io/tauri-wasm/plugins/) | fs, http, dialog, and the rest |
-
-```sh
-cd docs && npm ci && npm run dev
-```
+`listen` returns an `Unlisten` guard. Drop it to unsubscribe.
 
 ## 0.2
 
-Targeted at Tauri **2.13.1** and plugins-workspace branch `v2`. The esbuild step and `src/scripts` are gone. Bindings call Tauri IPC directly.
+| 0.1 | 0.2 |
+| --- | --- |
+| `tauri_wasm` | `tauri_wasm_rs` |
+| esbuild, guest JS, `.gitmodules` | direct IPC. Delete that tree. |
+| `String` versions | `semver::Version` |
+| `authenticator` | removed upstream |
 
-- Import path is `tauri_wasm_rs`. The 0.1 examples used `tauri_wasm`.
-- `BaseDirectory` discriminants match Tauri 2.13 (`Audio = 1` … `Template = 23`). The 0.1 numbers were stale.
-- Path helpers and `convert_file_src` return `String`.
-- `authenticator` was removed upstream and is not in this crate.
-
-### Replacing a 0.1 tree
-
-Delete the JavaScript build. Nothing in 0.2 reads it.
-
-- `package.json`, `package-lock.json`, `build.js`, and the makefile npm step
-- `src/scripts/`, guest-js, and any `*.js` / `*.ts` / `*.mjs` bindings
-- `.gitmodules` and the submodule checkouts
-- committed `dist/` or `pkg/` glue
-
-Keep `src/` only if you are merging by hand. The 0.2 modules replace the 0.1 stubs.
+Details, including what to delete: [Migrate](https://p1mo.github.io/tauri-wasm/migrate/).
 
 ## Tests
 
-The **Tested** column in the table is a 0.1 webview run. A green badge is not a 0.2 device sign-off. What 0.2 does have is an IPC contract suite: every API module and every plugin is called through a fake `__TAURI_INTERNALS__`, and the suite checks the command name, the serde shape, and the value the binding returns. That is `src/e2e.rs`. It does not open a window.
-
-| Command | What it checks |
-| --- | --- |
-| `cargo test --all-features` | host tests |
-| `cargo check --all-features --target wasm32-unknown-unknown` | the crate typechecks for wasm |
-| `wasm-pack test --node --features e2e` | the IPC contract suite |
-
-[`scripts/e2e.sh`](scripts/e2e.sh) runs all three. [`.github/workflows/e2e.yml`](.github/workflows/e2e.yml) runs them on push and pull request.
-
-`mocks::mock_ipc` (feature `mocks`) is the same hook if you want your own handler. It replaces `__TAURI_INTERNALS__.invoke` so wasm tests can run outside a Tauri webview.
-
-```rust
-use tauri_wasm_rs::api::mocks::mock_ipc;
+```sh
+wasm-pack test --node --features e2e
 ```
 
-## Features
+That suite calls every module through a fake `__TAURI_INTERNALS__`. It does not open a window. [`.github/workflows/e2e.yml`](.github/workflows/e2e.yml) runs it on push to `main`, same as docs.
 
-**Done** means the 0.2 binding is in the crate. The old empty stubs are filled in. **Full** means it covers the matching guest API. **Tested** means someone ran it in a real webview on 0.1.
+## API
 
-<table>
-    <thead>
-        <tr>
-            <th>Done</th>
-            <th>Feature</th>
-            <th>Type</th>
-            <th>Platform</th>
-            <th>Tested</th>
-            <th>Full</th>
-        </tr>
-    </thead>
-    <tbody>
-        <tr>
-            <td align="center">[x]</td>
-            <td><code>app</code></td>
-            <td align="center"><code>api</code></td>
-            <td align="center">
-                <img src="https://img.shields.io/badge/Desktop-3652AD">
-                &nbsp;
-                <img src="https://img.shields.io/badge/Mobile-FE7A36">
-            </td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-        </tr>
-        <tr>
-            <td align="center">[x]</td>
-            <td><code>core</code></td>
-            <td align="center"><code>api</code></td>
-            <td align="center">
-                <img src="https://img.shields.io/badge/Desktop-3652AD">
-                &nbsp;
-                <img src="https://img.shields.io/badge/Mobile-FE7A36">
-            </td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-        </tr>
-        <tr>
-            <td align="center">[x]</td>
-            <td><code>dpi</code></td>
-            <td align="center"><code>api</code></td>
-            <td align="center">
-                <img src="https://img.shields.io/badge/Desktop-3652AD">
-            </td>
-            <td align="center"><img src="https://img.shields.io/badge/NO-526D82"></td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-        </tr>
-        <tr>
-            <td align="center">[x]</td>
-            <td><code>event</code></td>
-            <td align="center"><code>api</code></td>
-            <td align="center">
-                <img src="https://img.shields.io/badge/Desktop-3652AD">
-                &nbsp;
-                <img src="https://img.shields.io/badge/Mobile-FE7A36">
-            </td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-        </tr>
-        <tr>
-            <td align="center">[x]</td>
-            <td><code>image</code></td>
-            <td align="center"><code>api</code></td>
-            <td align="center">
-                <img src="https://img.shields.io/badge/Desktop-3652AD">
-                &nbsp;
-                <img src="https://img.shields.io/badge/Mobile-FE7A36">
-            </td>
-            <td align="center"><img src="https://img.shields.io/badge/NO-526D82"></td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-        </tr>
-        <tr>
-            <td align="center">[x]</td>
-            <td><code>menu</code></td>
-            <td align="center"><code>api</code></td>
-            <td align="center">
-                <img src="https://img.shields.io/badge/Desktop-3652AD">
-            </td>
-            <td align="center"><img src="https://img.shields.io/badge/NO-526D82"></td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-        </tr>
-        <tr>
-            <td align="center">[x]</td>
-            <td><code>mocks</code></td>
-            <td align="center"><code>api</code></td>
-            <td align="center">
-                <img src="https://img.shields.io/badge/Desktop-3652AD">
-            </td>
-            <td align="center"><img src="https://img.shields.io/badge/NO-526D82"></td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-        </tr>
-        <tr>
-            <td align="center">[x]</td>
-            <td><code>path</code></td>
-            <td align="center"><code>api</code></td>
-            <td align="center">
-                <img src="https://img.shields.io/badge/Desktop-3652AD">
-                &nbsp;
-                <img src="https://img.shields.io/badge/Mobile-FE7A36">
-            </td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-        </tr>
-        <tr>
-            <td align="center">[x]</td>
-            <td><code>tray</code></td>
-            <td align="center"><code>api</code></td>
-            <td align="center">
-                <img src="https://img.shields.io/badge/Desktop-3652AD">
-            </td>
-            <td align="center"><img src="https://img.shields.io/badge/NO-526D82"></td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-        </tr>
-        <tr>
-            <td align="center">[x]</td>
-            <td><code>webview-window</code></td>
-            <td align="center"><code>api</code></td>
-            <td align="center">
-                <img src="https://img.shields.io/badge/Desktop-3652AD">
-            </td>
-            <td align="center"><img src="https://img.shields.io/badge/NO-526D82"></td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-        </tr>
-        <tr>
-            <td align="center">[x]</td>
-            <td><code>webview</code></td>
-            <td align="center"><code>api</code></td>
-            <td align="center">
-                <img src="https://img.shields.io/badge/Desktop-3652AD">
-            </td>
-            <td align="center"><img src="https://img.shields.io/badge/NO-526D82"></td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-        </tr>
-        <tr>
-            <td align="center">[x]</td>
-            <td><code>window</code></td>
-            <td align="center"><code>api</code></td>
-            <td align="center">
-                <img src="https://img.shields.io/badge/Desktop-3652AD">
-            </td>
-            <td align="center"><img src="https://img.shields.io/badge/NO-526D82"></td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-        </tr>
-        <tr><td colspan="6">&nbsp;</td></tr>
-        <tr>
-            <td align="center">[x]</td>
-            <td><code>autostart</code></td>
-            <td align="center"><code>plugin</code></td>
-            <td align="center">
-                <img src="https://img.shields.io/badge/Desktop-3652AD">
-            </td>
-            <td align="center"><img src="https://img.shields.io/badge/NO-526D82"></td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-        </tr>
-        <tr>
-            <td align="center">[x]</td>
-            <td><code>barcode-scanner</code></td>
-            <td align="center"><code>plugin</code></td>
-            <td align="center">
-                <img src="https://img.shields.io/badge/Mobile-FE7A36">
-            </td>
-            <td align="center"><img src="https://img.shields.io/badge/NO-526D82"></td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-        </tr>
-        <tr>
-            <td align="center">[x]</td>
-            <td><code>biometric</code></td>
-            <td align="center"><code>plugin</code></td>
-            <td align="center">
-                <img src="https://img.shields.io/badge/Mobile-FE7A36">
-            </td>
-            <td align="center"><img src="https://img.shields.io/badge/NO-526D82"></td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-        </tr>
-        <tr>
-            <td align="center">[x]</td>
-            <td><code>cli</code></td>
-            <td align="center"><code>plugin</code></td>
-            <td align="center">
-                <img src="https://img.shields.io/badge/Desktop-3652AD">
-            </td>
-            <td align="center"><img src="https://img.shields.io/badge/NO-526D82"></td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-        </tr>
-        <tr>
-            <td align="center">[x]</td>
-            <td><code>clipboard-manager</code></td>
-            <td align="center"><code>plugin</code></td>
-            <td align="center">
-                <img src="https://img.shields.io/badge/Desktop-3652AD">
-                &nbsp;
-                <img src="https://img.shields.io/badge/Mobile-FE7A36">
-            </td>
-            <td align="center"><img src="https://img.shields.io/badge/NO-526D82"></td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-        </tr>
-        <tr>
-            <td align="center">[x]</td>
-            <td><code>deep-link</code></td>
-            <td align="center"><code>plugin</code></td>
-            <td align="center">
-                <img src="https://img.shields.io/badge/Desktop-3652AD">
-            </td>
-            <td align="center"><img src="https://img.shields.io/badge/NO-526D82"></td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-        </tr>
-        <tr>
-            <td align="center">[x]</td>
-            <td><code>dialog</code></td>
-            <td align="center"><code>plugin</code></td>
-            <td align="center">
-                <img src="https://img.shields.io/badge/Desktop-3652AD">
-            </td>
-            <td align="center"><img src="https://img.shields.io/badge/NO-526D82"></td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-        </tr>
-        <tr>
-            <td align="center">[x]</td>
-            <td><code>fs</code></td>
-            <td align="center"><code>plugin</code></td>
-            <td align="center">
-                <img src="https://img.shields.io/badge/Desktop-3652AD">
-                &nbsp;
-                <img src="https://img.shields.io/badge/Mobile-FE7A36">
-            </td>
-            <td align="center"><img src="https://img.shields.io/badge/NO-526D82"></td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-        </tr>
-        <tr>
-            <td align="center">[x]</td>
-            <td><code>geolocation</code></td>
-            <td align="center"><code>plugin</code></td>
-            <td align="center">
-                <img src="https://img.shields.io/badge/Mobile-FE7A36">
-            </td>
-            <td align="center"><img src="https://img.shields.io/badge/NO-526D82"></td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-        </tr>
-        <tr>
-            <td align="center">[x]</td>
-            <td><code>global-shortcut</code></td>
-            <td align="center"><code>plugin</code></td>
-            <td align="center">
-                <img src="https://img.shields.io/badge/Desktop-3652AD">
-            </td>
-            <td align="center"><img src="https://img.shields.io/badge/NO-526D82"></td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-        </tr>
-        <tr>
-            <td align="center">[x]</td>
-            <td><code>haptics</code></td>
-            <td align="center"><code>plugin</code></td>
-            <td align="center">
-                <img src="https://img.shields.io/badge/Mobile-FE7A36">
-            </td>
-            <td align="center"><img src="https://img.shields.io/badge/NO-526D82"></td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-        </tr>
-        <tr>
-            <td align="center">[x]</td>
-            <td><code>http</code></td>
-            <td align="center"><code>plugin</code></td>
-            <td align="center">
-                <img src="https://img.shields.io/badge/Desktop-3652AD">
-                &nbsp;
-                <img src="https://img.shields.io/badge/Mobile-FE7A36">
-            </td>
-            <td align="center"><img src="https://img.shields.io/badge/NO-526D82"></td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-        </tr>
-        <tr>
-            <td align="center">[x]</td>
-            <td><code>log</code></td>
-            <td align="center"><code>plugin</code></td>
-            <td align="center">
-                <img src="https://img.shields.io/badge/Desktop-3652AD">
-                &nbsp;
-                <img src="https://img.shields.io/badge/Mobile-FE7A36">
-            </td>
-            <td align="center"><img src="https://img.shields.io/badge/NO-526D82"></td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-        </tr>
-        <tr>
-            <td align="center">[x]</td>
-            <td><code>nfc</code></td>
-            <td align="center"><code>plugin</code></td>
-            <td align="center">
-                <img src="https://img.shields.io/badge/Mobile-FE7A36">
-            </td>
-            <td align="center"><img src="https://img.shields.io/badge/NO-526D82"></td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-        </tr>
-        <tr>
-            <td align="center">[x]</td>
-            <td><code>notification</code></td>
-            <td align="center"><code>plugin</code></td>
-            <td align="center">
-                <img src="https://img.shields.io/badge/Desktop-3652AD">
-                &nbsp;
-                <img src="https://img.shields.io/badge/Mobile-FE7A36">
-            </td>
-            <td align="center"><img src="https://img.shields.io/badge/NO-526D82"></td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-        </tr>
-        <tr>
-            <td align="center">[x]</td>
-            <td><code>opener</code></td>
-            <td align="center"><code>plugin</code></td>
-            <td align="center">
-                <img src="https://img.shields.io/badge/Desktop-3652AD">
-            </td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-        </tr>
-        <tr>
-            <td align="center">[x]</td>
-            <td><code>os</code></td>
-            <td align="center"><code>plugin</code></td>
-            <td align="center">
-                <img src="https://img.shields.io/badge/Desktop-3652AD">
-                &nbsp;
-                <img src="https://img.shields.io/badge/Mobile-FE7A36">
-            </td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-        </tr>
-        <tr>
-            <td align="center">[x]</td>
-            <td><code>positioner</code></td>
-            <td align="center"><code>plugin</code></td>
-            <td align="center">
-                <img src="https://img.shields.io/badge/Desktop-3652AD">
-            </td>
-            <td align="center"><img src="https://img.shields.io/badge/NO-526D82"></td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-        </tr>
-        <tr>
-            <td align="center">[x]</td>
-            <td><code>process</code></td>
-            <td align="center"><code>plugin</code></td>
-            <td align="center">
-                <img src="https://img.shields.io/badge/Desktop-3652AD">
-                &nbsp;
-                <img src="https://img.shields.io/badge/Mobile-FE7A36">
-            </td>
-            <td align="center"><img src="https://img.shields.io/badge/NO-526D82"></td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-        </tr>
-        <tr>
-            <td align="center">[x]</td>
-            <td><code>shell</code></td>
-            <td align="center"><code>plugin</code></td>
-            <td align="center">
-                <img src="https://img.shields.io/badge/Desktop-3652AD">
-            </td>
-            <td align="center"><img src="https://img.shields.io/badge/NO-526D82"></td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-        </tr>
-        <tr>
-            <td align="center">[x]</td>
-            <td><code>sql</code></td>
-            <td align="center"><code>plugin</code></td>
-            <td align="center">
-                <img src="https://img.shields.io/badge/Desktop-3652AD">
-                &nbsp;
-                <img src="https://img.shields.io/badge/Mobile-FE7A36">
-            </td>
-            <td align="center"><img src="https://img.shields.io/badge/NO-526D82"></td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-        </tr>
-        <tr>
-            <td align="center">[x]</td>
-            <td><code>store</code></td>
-            <td align="center"><code>plugin</code></td>
-            <td align="center">
-                <img src="https://img.shields.io/badge/Desktop-3652AD">
-                &nbsp;
-                <img src="https://img.shields.io/badge/Mobile-FE7A36">
-            </td>
-            <td align="center"><img src="https://img.shields.io/badge/NO-526D82"></td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-        </tr>
-        <tr>
-            <td align="center">[x]</td>
-            <td><code>stronghold</code></td>
-            <td align="center"><code>plugin</code></td>
-            <td align="center">
-                <img src="https://img.shields.io/badge/Desktop-3652AD">
-                &nbsp;
-                <img src="https://img.shields.io/badge/Mobile-FE7A36">
-            </td>
-            <td align="center"><img src="https://img.shields.io/badge/NO-526D82"></td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-        </tr>
-        <tr>
-            <td align="center">[x]</td>
-            <td><code>updater</code></td>
-            <td align="center"><code>plugin</code></td>
-            <td align="center">
-                <img src="https://img.shields.io/badge/Desktop-3652AD">
-            </td>
-            <td align="center"><img src="https://img.shields.io/badge/NO-526D82"></td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-        </tr>
-        <tr>
-            <td align="center">[x]</td>
-            <td><code>upload</code></td>
-            <td align="center"><code>plugin</code></td>
-            <td align="center">
-                <img src="https://img.shields.io/badge/Desktop-3652AD">
-                &nbsp;
-                <img src="https://img.shields.io/badge/Mobile-FE7A36">
-            </td>
-            <td align="center"><img src="https://img.shields.io/badge/NO-526D82"></td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-        </tr>
-        <tr>
-            <td align="center">[x]</td>
-            <td><code>websocket</code></td>
-            <td align="center"><code>plugin</code></td>
-            <td align="center">
-                <img src="https://img.shields.io/badge/Desktop-3652AD">
-                &nbsp;
-                <img src="https://img.shields.io/badge/Mobile-FE7A36">
-            </td>
-            <td align="center"><img src="https://img.shields.io/badge/NO-526D82"></td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-        </tr>
-        <tr>
-            <td align="center">[x]</td>
-            <td><code>window-state</code></td>
-            <td align="center"><code>plugin</code></td>
-            <td align="center">
-                <img src="https://img.shields.io/badge/Desktop-3652AD">
-            </td>
-            <td align="center"><img src="https://img.shields.io/badge/NO-526D82"></td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-        </tr>
-        <tr><td colspan="6">&nbsp;</td></tr>
-        <tr>
-            <td align="center">[x]</td>
-            <td><code>console</code></td>
-            <td align="center"><code>js</code></td>
-            <td align="center">
-                <img src="https://img.shields.io/badge/Desktop-3652AD">
-                &nbsp;
-                <img src="https://img.shields.io/badge/Mobile-FE7A36">
-            </td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-            <td align="center"><img src="https://img.shields.io/badge/YES-24C620"></td>
-        </tr>
-    </tbody>
-</table>
+`device` is a 0.1 webview run. `full` means the guest API is covered.
 
-`authenticator` is not listed. It was removed from plugins-workspace and from this crate.
+| module | runs on | device | full |
+| --- | --- | :---: | :---: |
+| `app` | <img src="https://img.shields.io/badge/desktop-3B6FE0?style=flat-square" alt="desktop"> <img src="https://img.shields.io/badge/mobile-E36A2E?style=flat-square" alt="mobile"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> |
+| `core` | <img src="https://img.shields.io/badge/desktop-3B6FE0?style=flat-square" alt="desktop"> <img src="https://img.shields.io/badge/mobile-E36A2E?style=flat-square" alt="mobile"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> |
+| `dpi` | <img src="https://img.shields.io/badge/desktop-3B6FE0?style=flat-square" alt="desktop"> | <img src="https://img.shields.io/badge/no-5C6B7A?style=flat-square" alt="no"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> |
+| `event` | <img src="https://img.shields.io/badge/desktop-3B6FE0?style=flat-square" alt="desktop"> <img src="https://img.shields.io/badge/mobile-E36A2E?style=flat-square" alt="mobile"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> |
+| `image` | <img src="https://img.shields.io/badge/desktop-3B6FE0?style=flat-square" alt="desktop"> <img src="https://img.shields.io/badge/mobile-E36A2E?style=flat-square" alt="mobile"> | <img src="https://img.shields.io/badge/no-5C6B7A?style=flat-square" alt="no"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> |
+| `menu` | <img src="https://img.shields.io/badge/desktop-3B6FE0?style=flat-square" alt="desktop"> | <img src="https://img.shields.io/badge/no-5C6B7A?style=flat-square" alt="no"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> |
+| `mocks` | <img src="https://img.shields.io/badge/desktop-3B6FE0?style=flat-square" alt="desktop"> | <img src="https://img.shields.io/badge/no-5C6B7A?style=flat-square" alt="no"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> |
+| `path` | <img src="https://img.shields.io/badge/desktop-3B6FE0?style=flat-square" alt="desktop"> <img src="https://img.shields.io/badge/mobile-E36A2E?style=flat-square" alt="mobile"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> |
+| `tray` | <img src="https://img.shields.io/badge/desktop-3B6FE0?style=flat-square" alt="desktop"> | <img src="https://img.shields.io/badge/no-5C6B7A?style=flat-square" alt="no"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> |
+| `webview` | <img src="https://img.shields.io/badge/desktop-3B6FE0?style=flat-square" alt="desktop"> | <img src="https://img.shields.io/badge/no-5C6B7A?style=flat-square" alt="no"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> |
+| `webview-window` | <img src="https://img.shields.io/badge/desktop-3B6FE0?style=flat-square" alt="desktop"> | <img src="https://img.shields.io/badge/no-5C6B7A?style=flat-square" alt="no"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> |
+| `window` | <img src="https://img.shields.io/badge/desktop-3B6FE0?style=flat-square" alt="desktop"> | <img src="https://img.shields.io/badge/no-5C6B7A?style=flat-square" alt="no"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> |
 
-## Tauri v1
+`console` is browser `console`, not Tauri. Always on. Desktop and mobile. Device yes. Full yes.
 
-The v1 bindings live in [tauri-sys](https://github.com/JonasKruckenberg/tauri-sys). This crate is v2 only.
+## Plugins
 
-## License
+| module | runs on | device | full |
+| --- | --- | :---: | :---: |
+| `autostart` | <img src="https://img.shields.io/badge/desktop-3B6FE0?style=flat-square" alt="desktop"> | <img src="https://img.shields.io/badge/no-5C6B7A?style=flat-square" alt="no"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> |
+| `barcode-scanner` | <img src="https://img.shields.io/badge/mobile-E36A2E?style=flat-square" alt="mobile"> | <img src="https://img.shields.io/badge/no-5C6B7A?style=flat-square" alt="no"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> |
+| `biometric` | <img src="https://img.shields.io/badge/mobile-E36A2E?style=flat-square" alt="mobile"> | <img src="https://img.shields.io/badge/no-5C6B7A?style=flat-square" alt="no"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> |
+| `cli` | <img src="https://img.shields.io/badge/desktop-3B6FE0?style=flat-square" alt="desktop"> | <img src="https://img.shields.io/badge/no-5C6B7A?style=flat-square" alt="no"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> |
+| `clipboard-manager` | <img src="https://img.shields.io/badge/desktop-3B6FE0?style=flat-square" alt="desktop"> <img src="https://img.shields.io/badge/mobile-E36A2E?style=flat-square" alt="mobile"> | <img src="https://img.shields.io/badge/no-5C6B7A?style=flat-square" alt="no"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> |
+| `deep-link` | <img src="https://img.shields.io/badge/desktop-3B6FE0?style=flat-square" alt="desktop"> | <img src="https://img.shields.io/badge/no-5C6B7A?style=flat-square" alt="no"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> |
+| `dialog` | <img src="https://img.shields.io/badge/desktop-3B6FE0?style=flat-square" alt="desktop"> | <img src="https://img.shields.io/badge/no-5C6B7A?style=flat-square" alt="no"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> |
+| `fs` | <img src="https://img.shields.io/badge/desktop-3B6FE0?style=flat-square" alt="desktop"> <img src="https://img.shields.io/badge/mobile-E36A2E?style=flat-square" alt="mobile"> | <img src="https://img.shields.io/badge/no-5C6B7A?style=flat-square" alt="no"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> |
+| `geolocation` | <img src="https://img.shields.io/badge/mobile-E36A2E?style=flat-square" alt="mobile"> | <img src="https://img.shields.io/badge/no-5C6B7A?style=flat-square" alt="no"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> |
+| `global-shortcut` | <img src="https://img.shields.io/badge/desktop-3B6FE0?style=flat-square" alt="desktop"> | <img src="https://img.shields.io/badge/no-5C6B7A?style=flat-square" alt="no"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> |
+| `haptics` | <img src="https://img.shields.io/badge/mobile-E36A2E?style=flat-square" alt="mobile"> | <img src="https://img.shields.io/badge/no-5C6B7A?style=flat-square" alt="no"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> |
+| `http` | <img src="https://img.shields.io/badge/desktop-3B6FE0?style=flat-square" alt="desktop"> <img src="https://img.shields.io/badge/mobile-E36A2E?style=flat-square" alt="mobile"> | <img src="https://img.shields.io/badge/no-5C6B7A?style=flat-square" alt="no"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> |
+| `log` | <img src="https://img.shields.io/badge/desktop-3B6FE0?style=flat-square" alt="desktop"> <img src="https://img.shields.io/badge/mobile-E36A2E?style=flat-square" alt="mobile"> | <img src="https://img.shields.io/badge/no-5C6B7A?style=flat-square" alt="no"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> |
+| `nfc` | <img src="https://img.shields.io/badge/mobile-E36A2E?style=flat-square" alt="mobile"> | <img src="https://img.shields.io/badge/no-5C6B7A?style=flat-square" alt="no"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> |
+| `notification` | <img src="https://img.shields.io/badge/desktop-3B6FE0?style=flat-square" alt="desktop"> <img src="https://img.shields.io/badge/mobile-E36A2E?style=flat-square" alt="mobile"> | <img src="https://img.shields.io/badge/no-5C6B7A?style=flat-square" alt="no"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> |
+| `opener` | <img src="https://img.shields.io/badge/desktop-3B6FE0?style=flat-square" alt="desktop"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> |
+| `os` | <img src="https://img.shields.io/badge/desktop-3B6FE0?style=flat-square" alt="desktop"> <img src="https://img.shields.io/badge/mobile-E36A2E?style=flat-square" alt="mobile"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> |
+| `positioner` | <img src="https://img.shields.io/badge/desktop-3B6FE0?style=flat-square" alt="desktop"> | <img src="https://img.shields.io/badge/no-5C6B7A?style=flat-square" alt="no"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> |
+| `process` | <img src="https://img.shields.io/badge/desktop-3B6FE0?style=flat-square" alt="desktop"> <img src="https://img.shields.io/badge/mobile-E36A2E?style=flat-square" alt="mobile"> | <img src="https://img.shields.io/badge/no-5C6B7A?style=flat-square" alt="no"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> |
+| `shell` | <img src="https://img.shields.io/badge/desktop-3B6FE0?style=flat-square" alt="desktop"> | <img src="https://img.shields.io/badge/no-5C6B7A?style=flat-square" alt="no"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> |
+| `sql` | <img src="https://img.shields.io/badge/desktop-3B6FE0?style=flat-square" alt="desktop"> <img src="https://img.shields.io/badge/mobile-E36A2E?style=flat-square" alt="mobile"> | <img src="https://img.shields.io/badge/no-5C6B7A?style=flat-square" alt="no"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> |
+| `store` | <img src="https://img.shields.io/badge/desktop-3B6FE0?style=flat-square" alt="desktop"> <img src="https://img.shields.io/badge/mobile-E36A2E?style=flat-square" alt="mobile"> | <img src="https://img.shields.io/badge/no-5C6B7A?style=flat-square" alt="no"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> |
+| `stronghold` | <img src="https://img.shields.io/badge/desktop-3B6FE0?style=flat-square" alt="desktop"> <img src="https://img.shields.io/badge/mobile-E36A2E?style=flat-square" alt="mobile"> | <img src="https://img.shields.io/badge/no-5C6B7A?style=flat-square" alt="no"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> |
+| `updater` | <img src="https://img.shields.io/badge/desktop-3B6FE0?style=flat-square" alt="desktop"> | <img src="https://img.shields.io/badge/no-5C6B7A?style=flat-square" alt="no"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> |
+| `upload` | <img src="https://img.shields.io/badge/desktop-3B6FE0?style=flat-square" alt="desktop"> <img src="https://img.shields.io/badge/mobile-E36A2E?style=flat-square" alt="mobile"> | <img src="https://img.shields.io/badge/no-5C6B7A?style=flat-square" alt="no"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> |
+| `websocket` | <img src="https://img.shields.io/badge/desktop-3B6FE0?style=flat-square" alt="desktop"> <img src="https://img.shields.io/badge/mobile-E36A2E?style=flat-square" alt="mobile"> | <img src="https://img.shields.io/badge/no-5C6B7A?style=flat-square" alt="no"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> |
+| `window-state` | <img src="https://img.shields.io/badge/desktop-3B6FE0?style=flat-square" alt="desktop"> | <img src="https://img.shields.io/badge/no-5C6B7A?style=flat-square" alt="no"> | <img src="https://img.shields.io/badge/yes-2EA44F?style=flat-square" alt="yes"> |
 
-MIT OR Apache-2.0
+---
+
+<p align="center">
+  <a href="LICENSE_MIT">MIT</a> or <a href="LICENSE_APACHE-2.0">Apache-2.0</a>
+</p>
