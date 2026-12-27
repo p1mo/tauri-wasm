@@ -39,6 +39,10 @@ export default defineConfig({
         { icon: 'github', label: 'GitHub', href: 'https://github.com/p1mo/tauri-wasm' },
       ],
       customCss: ['./src/styles/custom.css'],
+      components: {
+        Search: './src/components/Search.astro',
+      },
+      pagefind: false,
       head: [
         { tag: 'link', attrs: { rel: 'preconnect', href: 'https://fonts.googleapis.com' } },
         { tag: 'link', attrs: { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: true } },
