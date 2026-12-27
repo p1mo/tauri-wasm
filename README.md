@@ -57,6 +57,30 @@ fn main() {
 sh examples/sycamore/run.sh
 ```
 
+## 0.2
+
+| 0.1 | 0.2 |
+| --- | --- |
+| `tauri_wasm` | `tauri_wasm_rs` |
+| esbuild, guest JS, `.gitmodules` | direct IPC. Delete that tree. |
+| `String` versions | `semver::Version` |
+| `authenticator` | removed upstream |
+
+Details, including what to delete: [Migrate](https://p1mo.github.io/tauri-wasm/migrate/).
+
+## Tests
+
+```sh
+sh scripts/e2e.sh
+```
+
+That builds [e2e/](e2e) and opens it. The webview calls this crate through the real `__TAURI_INTERNALS__`, then the process exits 0 or 1. [`.github/workflows/e2e.yml`](.github/workflows/e2e.yml) runs it on push to `main`, same as docs. Dialogs and `opener` are registered and not clicked, because they would block a headless run.
+
+`wasm-pack test --node --features e2e` is the fake-IPC contract check. It is not the end-to-end run.
+
+## Devices
+
+Each column is one device. Green is supported. Gray is not. The **e2e** column is the real Tauri app in [e2e/](e2e): green must pass, amber is called and a failure does not fail the run. Dialogs and opener are not clicked. `console` is the browser console, not Tauri. `mocks` is for tests. Haptics on desktop returns ok and does nothing. Barcode and NFC are not part of a desktop build. Biometric is macOS as well as phones. Deep-link `register` and `unregister` are Linux and Windows; the other devices still expose the API and return unsupported.
 
 ### API
 

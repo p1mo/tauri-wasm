@@ -1,44 +1,41 @@
 ---
 title: Plugin catalog
-description: Every plugin feature, the platforms it targets, and the command prefix.
+description: Every plugin feature, where it runs, and whether the real app tests it.
 sidebar:
+  label: Overview
   order: 0
 ---
 
-Enable a plugin only if the Tauri app registers it and the capability allows the commands. `plugin-all` exists for the test suite and for people who really did register everything. It is a large dependency graph of code you will ship to the webview.
+Enable a plugin only if the Tauri app registers it and the capability allows the commands. `plugin-all` turns every plugin on. `deep-link`, `log`, and `store` also turn on `event`.
 
-`deep-link`, `log`, and `store` also turn on `event`.
-
-| Feature | Module | Command prefix | Where it runs |
+| Plugin | Feature | Devices | e2e |
 | --- | --- | --- | --- |
-| `autostart` | `plugin::autostart` | `plugin:autostart` | Desktop |
-| `barcode-scanner` | `plugin::barcode_scanner` | `plugin:barcode-scanner` | Mobile |
-| `biometric` | `plugin::biometric` | `plugin:biometric` | Mobile |
-| `cli` | `plugin::cli` | `plugin:cli` | Desktop |
-| `clipboard-manager` | `plugin::clipboard_manager` | `plugin:clipboard-manager` | Desktop and mobile |
-| `deep-link` | `plugin::deep_link` | `plugin:deep-link` | Desktop |
-| `dialog` | `plugin::dialog` | `plugin:dialog` | Desktop |
-| `fs` | `plugin::fs` | `plugin:fs` | Desktop and mobile |
-| `geolocation` | `plugin::geolocation` | `plugin:geolocation` | Mobile (desktop resolves without a GPS fix) |
-| `global-shortcut` | `plugin::global_shortcut` | `plugin:global-shortcut` | Desktop |
-| `haptics` | `plugin::haptics` | `plugin:haptics` | Mobile |
-| `http` | `plugin::http` | `plugin:http` | Desktop and mobile |
-| `log` | `plugin::log` | `plugin:log` | Desktop and mobile |
-| `nfc` | `plugin::nfc` | `plugin:nfc` | Mobile |
-| `notification` | `plugin::notification` | `plugin:notification` | Desktop and mobile |
-| `opener` | `plugin::opener` | `plugin:opener` | Desktop |
-| `os` | `plugin::os` | `plugin:os` plus injected fields | Desktop and mobile |
-| `positioner` | `plugin::positioner` | `plugin:positioner` | Desktop |
-| `process` | `plugin::process` | `plugin:process` | Desktop and mobile |
-| `shell` | `plugin::shell` | `plugin:shell` | Desktop |
-| `sql` | `plugin::sql` | `plugin:sql` | Desktop and mobile |
-| `store` | `plugin::store` | `plugin:store` | Desktop and mobile |
-| `stronghold` | `plugin::stronghold` | `plugin:stronghold` | Desktop and mobile |
-| `updater` | `plugin::updater` | `plugin:updater` | Desktop |
-| `upload` | `plugin::upload` | `plugin:upload` | Desktop and mobile |
-| `websocket` | `plugin::websocket` | `plugin:websocket` | Desktop and mobile |
-| `window-state` | `plugin::window_state` | `plugin:window-state` | Desktop |
+| [Autostart](/plugins/autostart/) | `autostart` | Linux, macOS, Windows | yes |
+| [Barcode scanner](/plugins/barcode-scanner/) | `barcode-scanner` | Android, iOS | soft |
+| [Biometric](/plugins/biometric/) | `biometric` | macOS, Android, iOS | soft |
+| [CLI](/plugins/cli/) | `cli` | Linux, macOS, Windows | yes |
+| [Clipboard](/plugins/clipboard-manager/) | `clipboard-manager` | Linux, macOS, Windows, Android, iOS | yes |
+| [Deep link](/plugins/deep-link/) | `deep-link` | Linux, macOS, Windows, Android, iOS | yes |
+| [Dialog](/plugins/dialog/) | `dialog` | Linux, macOS, Windows, Android, iOS | no |
+| [Filesystem](/plugins/fs/) | `fs` | Linux, macOS, Windows, Android, iOS | yes |
+| [Geolocation](/plugins/geolocation/) | `geolocation` | Linux, macOS, Windows, Android, iOS | yes |
+| [Global shortcut](/plugins/global-shortcut/) | `global-shortcut` | Linux, macOS, Windows | yes |
+| [Haptics](/plugins/haptics/) | `haptics` | Android, iOS | soft |
+| [HTTP](/plugins/http/) | `http` | Linux, macOS, Windows, Android, iOS | yes |
+| [Log](/plugins/log/) | `log` | Linux, macOS, Windows, Android, iOS | yes |
+| [NFC](/plugins/nfc/) | `nfc` | Android, iOS | soft |
+| [Notification](/plugins/notification/) | `notification` | Linux, macOS, Windows, Android, iOS | yes |
+| [Opener](/plugins/opener/) | `opener` | Linux, macOS, Windows, Android, iOS | no |
+| [OS](/plugins/os/) | `os` | Linux, macOS, Windows, Android, iOS | yes |
+| [Positioner](/plugins/positioner/) | `positioner` | Linux, macOS, Windows | yes |
+| [Process](/plugins/process/) | `process` | Linux, macOS, Windows, Android, iOS | no |
+| [Shell](/plugins/shell/) | `shell` | Linux, macOS, Windows | yes |
+| [SQL](/plugins/sql/) | `sql` | Linux, macOS, Windows, Android, iOS | yes |
+| [Store](/plugins/store/) | `store` | Linux, macOS, Windows, Android, iOS | yes |
+| [Stronghold](/plugins/stronghold/) | `stronghold` | Linux, macOS, Windows, Android, iOS | yes |
+| [Updater](/plugins/updater/) | `updater` | Linux, macOS, Windows | soft |
+| [Upload](/plugins/upload/) | `upload` | Linux, macOS, Windows, Android, iOS | yes |
+| [WebSocket](/plugins/websocket/) | `websocket` | Linux, macOS, Windows, Android, iOS | yes |
+| [Window state](/plugins/window-state/) | `window-state` | Linux, macOS, Windows | yes |
 
-`authenticator` is not here. It was removed from plugins-workspace.
-
-The pages after this one show the calls you will actually write. The [end-to-end test](/testing/) invokes every function in this table.
+`e2e` is the real Tauri app. `yes` must pass. `soft` is called and a failure does not fail the run. `no` is not called. Dialogs and opener are registered in that app and not clicked.

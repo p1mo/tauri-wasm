@@ -51,3 +51,36 @@ header.header {
 .sl-markdown-content code:not(:where(.code-block code)) {
   border-color: var(--sl-color-hairline-light);
 }
+
+:root {
+  --sl-content-width: 50rem;
+  --sl-sidebar-width: 17.5rem;
+}
+
+.sl-markdown-content pre {
+  border: 1px solid var(--sl-color-hairline-light);
+  border-radius: 0.7rem;
+}
+
+.sl-markdown-content pre code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.sl-markdown-content table {
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+.sl-markdown-content th {
+  white-space: nowrap;
+}
+
+.sl-markdown-content h2 {
+  margin-top: 2.2rem;
+}
+
+.sl-markdown-content h3 {
+  margin-top: 1.75rem;
+  font-size: 1.05rem;
+}

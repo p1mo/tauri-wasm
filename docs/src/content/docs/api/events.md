@@ -1,29 +1,187 @@
 ---
 title: Events
-description: Listen, emit, and stream Tauri events.
+description: "listen returns an Unlisten guard. Drop it to unsubscribe."
 sidebar:
-  order: 3
+  order: 4
 ---
 
-Feature: `event` (enables `futures`).
+`listen` returns an `Unlisten` guard. Drop it to unsubscribe.
+
+Import `tauri_wasm_rs::api::event`. Feature `event`. Linux, macOS, Windows, Android, iOS. End-to-end: the real app must pass.
 
 ```rust
-use tauri_wasm_rs::api::event::{self, EventTarget};
+use tauri_wasm_rs::api::event::{self, Event};
 
-let unlisten = event::listen("demo://tick", |event: event::Event<String>| {
-    let _payload = event.payload;
+let unlisten = event::listen("tick", |event: Event<String>| {
+    let _ = event.payload;
 }).await?;
-
-event::emit("demo://tick", &"now").await?;
-event::emit_to(EventTarget::window("main"), "demo://tick", &"now").await?;
-
-unlisten.unregister().await?;
+event::emit("tick", &"now").await?;
+drop(unlisten);
 ```
 
-`once` unregisters itself after the first payload. `listen_stream` returns a `futures::Stream` of `Event<T>`.
+## Commands
 
-A string passed to `emit_to` is treated as `{ kind: "AnyLabel", label }`. `EventTarget` also has `Any`, `App`, `Window`, `Webview`, and `WebviewWindow`.
+- `plugin:event|unlisten`
+- `plugin:event|listen`
+- `plugin:event|emit`
+- `plugin:event|emit_to`
 
-`TauriEvent` names the built-in events (`tauri://resize`, `tauri://move`, `tauri://close-requested`, drag-drop, theme, and the rest). Window helpers listen to those for you.
+## Functions
 
-The listen id is a number. Dropping `Unlisten` sends `plugin:event|unlisten`.
+### `TauriEvent::as_str`
+
+```rust
+pub fn as_str(self) -> &'static str
+```
+
+### `EventTarget::any_label`
+
+```rust
+pub fn any_label(label: impl Into<String>) -> Self
+```
+
+### `EventTarget::window`
+
+```rust
+pub fn window(label: impl Into<String>) -> Self
+```
+
+### `EventTarget::webview`
+
+```rust
+pub fn webview(label: impl Into<String>) -> Self
+```
+
+### `Unlisten::unregister`
+
+```rust
+pub async fn unregister(mut self) -> crate::Result<()>
+```
+
+### `listen`
+
+Listen until [`Unlisten`] is dropped or [`Unlisten::unregister`] is called.
+
+```rust
+pub async fn listen<T, F>(event: impl AsRef<str>, handler: F) -> crate::Result<Unlisten> where T: DeserializeOwned + 'static, F: FnMut(Event<T>) + 'static,
+```
+
+### `listen_with`
+
+```rust
+pub async fn listen_with<T, F>( event: impl AsRef<str>, mut handler: F, options: EventOptions, ) -> crate::Result<Unlisten> where T: DeserializeOwned + 'static, F: FnMut(Event<T>) + 'static,
+```
+
+### `once`
+
+Listen for a single event.
+
+```rust
+pub async fn once<T, F>(event: impl AsRef<str>, handler: F) -> crate::Result<Unlisten> where T: DeserializeOwned + 'static, F: FnMut(Event<T>) + 'static,
+```
+
+### `once_with`
+
+```rust
+pub async fn once_with<T, F>( event: impl AsRef<str>, mut handler: F, options: EventOptions, ) -> crate::Result<Unlisten> where T: DeserializeOwned + 'static, F: FnMut(Event<T>) + 'static,
+```
+
+### `emit`
+
+Emit an event to every target.
+
+```rust
+pub async fn emit<T: Serialize>(event: impl AsRef<str>, payload: &T) -> crate::Result<()>
+```
+
+### `emit_to`
+
+Emit an event to one target. A string target means `{ kind: "AnyLabel", label }`.
+
+```rust
+pub async fn emit_to<T: Serialize>( target: impl Into<EmitTarget>, event: impl AsRef<str>, payload: &T, ) -> crate::Result<()>
+```
+
+### `listen_stream`
+
+Listen and expose the events as a [`Stream`]. The listener is removed when the stream is dropped.
+
+```rust
+pub async fn listen_stream<T>(event: impl AsRef<str>) -> crate::Result<impl Stream<Item = Event<T>>> where T: DeserializeOwned + 'static,
+```
+
+## Types
+
+### `TauriEvent`
+
+Built-in event names emitted by Tauri.
+
+```rust
+pub enum TauriEvent {
+WindowResized,
+WindowMoved,
+WindowCloseRequested,
+WindowDestroyed,
+WindowFocus,
+WindowBlur,
+WindowScaleFactorChanged,
+WindowThemeChanged,
+WindowCreated,
+WebviewCreated,
+DragEnter,
+DragOver,
+DragDrop,
+DragLeave,
+}
+```
+
+### `EventTarget`
+
+Where an event is delivered.
+
+```rust
+pub enum EventTarget {
+Any,
+AnyLabel { label: String },
+App,
+Window { label: String },
+Webview { label: String },
+WebviewWindow { label: String },
+}
+```
+
+### `Event`
+
+An event delivered to a listener.
+
+```rust
+pub struct Event<T> {
+pub event: String,
+pub id: i64,
+pub payload: T,
+}
+```
+
+### `EventOptions`
+
+```rust
+pub struct EventOptions {
+pub target: EventTarget,
+}
+```
+
+### `Unlisten`
+
+Stops a listener when unregistered or dropped.
+
+```rust
+pub struct Unlisten {
+kind: UnlistenKind,
+}
+```
+
+### `EmitTarget`
+
+```rust
+pub struct EmitTarget(EventTarget);
+```

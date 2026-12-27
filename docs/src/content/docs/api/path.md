@@ -1,56 +1,249 @@
 ---
-title: Path, DPI, and images
-description: Base directories, pixel types, and image resources.
+title: Path
+description: "App directories and path helpers. sep is synchronous."
 sidebar:
-  order: 4
+  order: 8
 ---
 
-## Path
+App directories and path helpers. `sep` is synchronous.
 
-Feature: `path`.
-
-Every well-known directory is `plugin:path|resolve_directory` with a `BaseDirectory` discriminant. The numbers match Tauri 2.13:
-
-| Value | Directory |
-| --- | --- |
-| 1 | Audio |
-| 2 | Cache |
-| 3 | Config |
-| 4 | Data |
-| 5 | LocalData |
-| 6 | Document |
-| 7 | Download |
-| 8 | Picture |
-| 9 | Public |
-| 10 | Video |
-| 11 | Resource |
-| 12 | Temp |
-| 13–17 | AppConfig, AppData, AppLocalData, AppCache, AppLog |
-| 18–23 | Desktop, Executable, Font, Home, Runtime, Template |
-
-`resolve`, `join`, `normalize`, `dirname`, `extname`, `basename`, and `is_absolute` map to the same plugin. `sep()` and `delimiter()` read `internals.plugins.path`, which the path plugin installs. They are synchronous.
-
-`resolve_resource` and `resolve_external_bin` resolve files bundled with the app.
-
-`convert_file_src("/tmp/a.png", None)` asks internals for an `asset://` URL the webview can load. It does not hit `invoke`.
-
-## DPI
-
-Feature: `dpi`. These types do not call Tauri. They only serialize.
-
-`LogicalSize` and `PhysicalSize` convert with a scale factor. `round` matches the JavaScript `roundToPixel` used by Tauri 2.13. `Size` and `Position` are externally tagged enums (`Logical` / `Physical`) because that is the shape the IPC serializer expects, not a bare `{ width, height }`.
-
-## Image
-
-Feature: `image`.
+Import `tauri_wasm_rs::api::path`. Feature `path`. Linux, macOS, Windows, Android, iOS. End-to-end: the real app must pass.
 
 ```rust
-use tauri_wasm_rs::api::image::Image;
+use tauri_wasm_rs::api::path;
 
-let image = Image::from_path("icon.png").await?;
-let rgba = image.rgba().await?;
-let size = image.size().await?;
-image.close().await?;
+let sep = path::sep()?;
+let data = path::app_data_dir().await?;
 ```
 
-`Image::new` takes RGBA bytes plus width and height (`plugin:image|new`). `from_bytes` and `from_path` are the other constructors. The returned value is a resource id. `close` releases it.
+## Commands
+
+- `plugin:path|resolve_directory`
+- `plugin:path|resolve_external_bin`
+- `plugin:path|resolve`
+- `plugin:path|normalize`
+- `plugin:path|join`
+- `plugin:path|dirname`
+- `plugin:path|extname`
+- `plugin:path|basename`
+- `plugin:path|is_absolute`
+
+## Re-exports
+
+- `crate::BaseDirectory`
+
+## Functions
+
+### `app_config_dir`
+
+```rust
+pub async fn app_config_dir() -> crate::Result<String>
+```
+
+### `app_data_dir`
+
+```rust
+pub async fn app_data_dir() -> crate::Result<String>
+```
+
+### `app_local_data_dir`
+
+```rust
+pub async fn app_local_data_dir() -> crate::Result<String>
+```
+
+### `app_cache_dir`
+
+```rust
+pub async fn app_cache_dir() -> crate::Result<String>
+```
+
+### `app_log_dir`
+
+```rust
+pub async fn app_log_dir() -> crate::Result<String>
+```
+
+### `audio_dir`
+
+```rust
+pub async fn audio_dir() -> crate::Result<String>
+```
+
+### `cache_dir`
+
+```rust
+pub async fn cache_dir() -> crate::Result<String>
+```
+
+### `config_dir`
+
+```rust
+pub async fn config_dir() -> crate::Result<String>
+```
+
+### `data_dir`
+
+```rust
+pub async fn data_dir() -> crate::Result<String>
+```
+
+### `desktop_dir`
+
+```rust
+pub async fn desktop_dir() -> crate::Result<String>
+```
+
+### `document_dir`
+
+```rust
+pub async fn document_dir() -> crate::Result<String>
+```
+
+### `download_dir`
+
+```rust
+pub async fn download_dir() -> crate::Result<String>
+```
+
+### `executable_dir`
+
+```rust
+pub async fn executable_dir() -> crate::Result<String>
+```
+
+### `font_dir`
+
+```rust
+pub async fn font_dir() -> crate::Result<String>
+```
+
+### `home_dir`
+
+```rust
+pub async fn home_dir() -> crate::Result<String>
+```
+
+### `local_data_dir`
+
+```rust
+pub async fn local_data_dir() -> crate::Result<String>
+```
+
+### `picture_dir`
+
+```rust
+pub async fn picture_dir() -> crate::Result<String>
+```
+
+### `public_dir`
+
+```rust
+pub async fn public_dir() -> crate::Result<String>
+```
+
+### `resource_dir`
+
+```rust
+pub async fn resource_dir() -> crate::Result<String>
+```
+
+### `runtime_dir`
+
+```rust
+pub async fn runtime_dir() -> crate::Result<String>
+```
+
+### `template_dir`
+
+```rust
+pub async fn template_dir() -> crate::Result<String>
+```
+
+### `video_dir`
+
+```rust
+pub async fn video_dir() -> crate::Result<String>
+```
+
+### `temp_dir`
+
+```rust
+pub async fn temp_dir() -> crate::Result<String>
+```
+
+### `resolve_resource`
+
+```rust
+pub async fn resolve_resource(resource_path: impl AsRef<str>) -> crate::Result<String>
+```
+
+### `resolve_external_bin`
+
+Added in Tauri 2.1. Resolves a sidecar name declared in `tauri.conf.json`.
+
+```rust
+pub async fn resolve_external_bin(name: impl AsRef<str>) -> crate::Result<String>
+```
+
+### `sep`
+
+```rust
+pub fn sep() -> crate::Result<String>
+```
+
+### `delimiter`
+
+```rust
+pub fn delimiter() -> crate::Result<String>
+```
+
+### `resolve_paths`
+
+```rust
+pub async fn resolve_paths<I, S>(paths: I) -> crate::Result<String> where I: IntoIterator<Item = S>, S: AsRef<str>,
+```
+
+### `normalize`
+
+```rust
+pub async fn normalize(path: impl AsRef<str>) -> crate::Result<String>
+```
+
+### `join`
+
+```rust
+pub async fn join<I, S>(paths: I) -> crate::Result<String> where I: IntoIterator<Item = S>, S: AsRef<str>,
+```
+
+### `dirname`
+
+```rust
+pub async fn dirname(path: impl AsRef<str>) -> crate::Result<String>
+```
+
+### `extname`
+
+```rust
+pub async fn extname(path: impl AsRef<str>) -> crate::Result<String>
+```
+
+### `basename`
+
+```rust
+pub async fn basename(path: impl AsRef<str>, ext: Option<&str>) -> crate::Result<String>
+```
+
+### `is_absolute`
+
+```rust
+pub async fn is_absolute(path: impl AsRef<str>) -> crate::Result<bool>
+```
+
+### `resolve`
+
+Alias of [`resolve_paths`], matching the JavaScript `resolve` name.
+
+```rust
+pub async fn resolve<I, S>(paths: I) -> crate::Result<String> where I: IntoIterator<Item = S>, S: AsRef<str>,
+```
