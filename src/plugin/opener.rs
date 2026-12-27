@@ -1,43 +1,46 @@
-//! 
-//! Version: **opener-v2.5.3**
-//! 
-//! link to plugin: [tauri-plugin-opener](https://github.com/tauri-apps/plugins-workspace/tree/v2/plugins/opener)
-//!
+//! Open URLs and paths with the system handler.
 
+use serde::Serialize;
 
-/// Returns the binary extension.
-#[inline(always)]
-pub async fn open_path(path: String, with: Option<String>) -> crate::Result<()> {
-    let raw = base::open_path(path, with).await?;
-    Ok(serde_wasm_bindgen::from_value(raw)?)
-}
-
-
-
-/// Returns the operating system Hostname.
-#[inline(always)]
-pub async fn open_url(path: String, with: Option<String>) -> crate::Result<()> {
-    let raw = base::open_url(path, with).await?;
-    Ok(serde_wasm_bindgen::from_value(raw)?)
-}
-
-/// Returns the operating system Local.
-#[inline(always)]
-pub async fn reveal_item_in_dir(path: String) -> crate::Result<()> {
-    let raw = base::reveal_item_in_dir(path).await?;
-    Ok(serde_wasm_bindgen::from_value(raw)?)
-}
-
-mod base {
-    use wasm_bindgen::prelude::*;
-
-    #[wasm_bindgen(module = "/src/scripts/plugins/opener.js")]
-    extern "C" {
-        #[wasm_bindgen(catch, js_name = "openPath")]
-        pub async fn open_path(path: String, with: Option<String>) -> Result<JsValue, JsValue>;
-        #[wasm_bindgen(catch, js_name = "openUrl")]
-        pub async fn open_url(url: String, with: Option<String>) -> Result<JsValue, JsValue>;
-        #[wasm_bindgen(catch, js_name = "revealItemInDir")]
-        pub async fn reveal_item_in_dir(path: String) -> Result<JsValue, JsValue>;
+pub async fn open_url(url: &str, with: Option<&str>) -> crate::Result<()> {
+    #[derive(Serialize)]
+    struct Args<'a> {
+        url: &'a str,
+        #[serde(rename = "with", skip_serializing_if = "Option::is_none")]
+        open_with: Option<&'a str>,
     }
+    crate::ipc::invoke_void(
+        "plugin:opener|open_url",
+        &Args {
+            url,
+            open_with: with,
+        },
+    )
+    .await
+}
+
+pub async fn open_path(path: &str, with: Option<&str>) -> crate::Result<()> {
+    #[derive(Serialize)]
+    struct Args<'a> {
+        path: &'a str,
+        #[serde(rename = "with", skip_serializing_if = "Option::is_none")]
+        open_with: Option<&'a str>,
+    }
+    crate::ipc::invoke_void(
+        "plugin:opener|open_path",
+        &Args {
+            path,
+            open_with: with,
+        },
+    )
+    .await
+}
+
+pub async fn reveal_item_in_dir<S: AsRef<str>>(paths: &[S]) -> crate::Result<()> {
+    let paths: Vec<&str> = paths.iter().map(AsRef::as_ref).collect();
+    #[derive(Serialize)]
+    struct Args<'a> {
+        paths: &'a [&'a str],
+    }
+    crate::ipc::invoke_void("plugin:opener|reveal_item_in_dir", &Args { paths: &paths }).await
 }

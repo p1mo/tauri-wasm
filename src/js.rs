@@ -1,3 +1,5 @@
+//! Bindings for the webview `console` object.
+
 pub mod console {
     use wasm_bindgen::prelude::*;
 
@@ -6,14 +8,14 @@ pub mod console {
         #[wasm_bindgen(js_namespace = console, js_name = clear)]
         pub fn clear();
         #[wasm_bindgen(js_namespace = console, js_name = debug)]
-        pub fn debug(s: &str);
+        pub fn debug(message: &str);
         #[wasm_bindgen(js_namespace = console, js_name = error)]
-        pub fn error(s: &str);
+        pub fn error(message: &str);
         #[wasm_bindgen(js_namespace = console, js_name = info)]
-        pub fn info(s: &str);
+        pub fn info(message: &str);
         #[wasm_bindgen(js_namespace = console, js_name = log)]
-        pub fn log(s: &str);
+        pub fn log(message: &str);
         #[wasm_bindgen(js_namespace = console, js_name = warn)]
-        pub fn warn(s: &str);
+        pub fn warn(message: &str);
     }
 }

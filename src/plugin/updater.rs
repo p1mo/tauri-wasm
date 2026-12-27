@@ -1,145 +1,182 @@
-//! 
-//! Version: **updater-v2.0.0-rc.0**
-//! 
-//! link to plugin: [tauri-plugin-updater](https://github.com/tauri-apps/plugins-workspace/tree/v2/plugins/updater)
-//!
+//! Check, download, and install updates.
 
-use futures::{Stream, channel::mpsc};
-use serde::Deserialize;
-use wasm_bindgen::{prelude::Closure, JsValue};
-use crate::api::event::Listen;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
-#[derive(Deserialize, Debug, Clone)]
-pub struct UpdateManifest {
-    pub body: String,
-    pub date: String,
-    pub version: String,
-}
+use crate::ipc::{self, Channel, Resource};
 
-#[derive(Deserialize, Debug, Clone)]
+#[derive(Clone, Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct UpdateResult {
-    pub manifest: Option<UpdateManifest>,
-    pub should_update: bool,
+pub struct CheckOptions {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub headers: Option<Vec<(String, String)>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub timeout: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub proxy: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub no_proxy: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub target: Option<String>,
 }
 
-#[derive(Deserialize)]
-struct UpdateStatusResult {
-    error: Option<String>,
-    status: UpdateStatus,
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct DownloadOptions {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub headers: Option<Vec<(String, String)>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub timeout: Option<u64>,
 }
 
-#[derive(Deserialize)]
-pub enum UpdateStatus {
-    #[serde(rename = "PENDING")]
-    Pending,
-    #[serde(rename = "DONE")]
-    Done,
-    #[serde(rename = "UPTODATE")]
-    UpToDate,
+#[derive(Clone, Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstallOptions {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub restart_after_install: Option<bool>,
 }
 
-/// Checks if an update is available.
-///
-/// # Example
-///
-/// ```rust,no_run
-/// use tauri_wasm::plugin::updater::check_update;
-///
-/// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
-/// let update = check_update().await?;
-/// // now run installUpdate() if needed
-/// # Ok(())
-/// # }
-/// ```
-#[inline(always)]
-pub async fn check_update() -> crate::Result<UpdateResult> {
-    let raw = inner::checkUpdate().await?;
-
-    Ok(serde_wasm_bindgen::from_value(raw)?)
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct UpdateMetadata {
+    rid: f64,
+    current_version: String,
+    version: String,
+    date: Option<String>,
+    body: Option<String>,
+    raw_json: Value,
 }
 
-/// Install the update if there's one available.
-///
-/// # Example
-///
-/// ```rust,no_run
-/// use tauri_wasm::plugin::updater::{check_update, install_update};
-///
-/// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
-/// let update = check_update().await?;
-///
-/// if update.should_update {
-///     log::info("Installing update {:?}", update.manifest);
-///     install_update().await?;
-/// }
-/// # Ok(())
-/// # }
-/// ```
-#[inline(always)]
-pub async fn install_update() -> crate::Result<()> {
-    inner::installUpdate().await?;
-    Ok(())
+pub struct Update {
+    resource: Resource,
+    pub current_version: String,
+    pub version: String,
+    pub date: Option<String>,
+    pub body: Option<String>,
+    pub raw_json: Value,
+    downloaded: Option<Resource>,
 }
 
-/// Listen to an updater event.
-///
-/// The returned Future will automatically clean up it's underlying event listener when dropped, so no manual unlisten function needs to be called.
-/// See [Differences to the JavaScript API](../index.html#differences-to-the-javascript-api) for details.
-/// 
-/// # Example
-///
-/// ```rust,no_run
-/// use tauri_wasm::plugin::updater::updater_events;
-/// use web_sys::console;
-///
-/// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
-/// let events = updater_events();
-///
-/// while let Some(event) = events.next().await {
-///     console::log_1(&format!("Updater event {:?}", event).into());
-/// }
-/// # Ok(())
-/// # }
-/// ```
-#[inline(always)]
-pub async fn updater_events() -> crate::Result<impl Stream<Item = Result<UpdateStatus, String>>> {
-
-    let (tx, rx) = mpsc::unbounded::<Result<UpdateStatus, String>>();
-
-    let closure = Closure::<dyn FnMut(JsValue)>::new(move |raw| {
-        let raw: UpdateStatusResult = serde_wasm_bindgen::from_value(raw).unwrap();
-
-        let msg = if let Some(error) = raw.error {
-            Err(error)
-        } else {
-            Ok(raw.status)
-        };
-
-        let _ = tx.unbounded_send(msg);
-    });
-
-    let unlisten = inner::onUpdaterEvent(&closure).await?;
-
-    closure.forget();
-
-    Ok(Listen {
-        rx,
-        unlisten: js_sys::Function::from(unlisten),
-    })
-
-}
-
-mod inner {
-    use wasm_bindgen::prelude::*;
-
-    #[wasm_bindgen(module = "/src/scripts/plugins/updater.js")]
-    extern "C" {
-        #[wasm_bindgen(catch, js_name = "check")]
-        pub async fn checkUpdate() -> Result<JsValue, JsValue>;
-        #[wasm_bindgen(catch)]
-        pub async fn installUpdate() -> Result<JsValue, JsValue>;
-        #[wasm_bindgen(catch)]
-        pub async fn onUpdaterEvent(handler: &Closure<dyn FnMut(JsValue)>) -> Result<JsValue, JsValue>;
+impl Update {
+    pub fn rid(&self) -> u32 {
+        self.resource.rid()
     }
+
+    pub async fn download<F>(
+        &mut self,
+        options: Option<&DownloadOptions>,
+        on_event: F,
+    ) -> crate::Result<()>
+    where
+        F: FnMut(Value) + 'static,
+    {
+        let channel = Channel::new(on_event)?;
+        #[derive(Serialize)]
+        struct Args<'a> {
+            #[serde(rename = "onEvent")]
+            on_event: &'a str,
+            rid: u32,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            headers: Option<&'a Vec<(String, String)>>,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            timeout: Option<u64>,
+        }
+        let downloaded: f64 = ipc::invoke(
+            "plugin:updater|download",
+            &Args {
+                on_event: channel.token(),
+                rid: self.rid(),
+                headers: options.and_then(|options| options.headers.as_ref()),
+                timeout: options.and_then(|options| options.timeout),
+            },
+        )
+        .await?;
+        if let Some(previous) = self.downloaded.take() {
+            let _ = previous.close().await;
+        }
+        self.downloaded = Some(Resource::from_rid(downloaded as u32));
+        Ok(())
+    }
+
+    pub async fn install(&mut self, options: Option<&InstallOptions>) -> crate::Result<()> {
+        let bytes = self.downloaded.take().ok_or_else(|| {
+            crate::Error::Command("Update::install called before Update::download".into())
+        })?;
+        #[derive(Serialize)]
+        struct Args<'a> {
+            #[serde(rename = "updateRid")]
+            update_rid: u32,
+            #[serde(rename = "bytesRid")]
+            bytes_rid: u32,
+            #[serde(flatten)]
+            options: Option<&'a InstallOptions>,
+        }
+        ipc::invoke_void(
+            "plugin:updater|install",
+            &Args {
+                update_rid: self.rid(),
+                bytes_rid: bytes.rid(),
+                options,
+            },
+        )
+        .await
+    }
+
+    pub async fn download_and_install<F>(
+        &self,
+        download: Option<&DownloadOptions>,
+        install: Option<&InstallOptions>,
+        on_event: F,
+    ) -> crate::Result<()>
+    where
+        F: FnMut(Value) + 'static,
+    {
+        let channel = Channel::new(on_event)?;
+        #[derive(Serialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Args<'a> {
+            #[serde(rename = "onEvent")]
+            on_event: &'a str,
+            rid: u32,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            headers: Option<&'a Vec<(String, String)>>,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            timeout: Option<u64>,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            restart_after_install: Option<bool>,
+        }
+        ipc::invoke_void(
+            "plugin:updater|download_and_install",
+            &Args {
+                on_event: channel.token(),
+                rid: self.rid(),
+                headers: download.and_then(|options| options.headers.as_ref()),
+                timeout: download.and_then(|options| options.timeout),
+                restart_after_install: install.and_then(|options| options.restart_after_install),
+            },
+        )
+        .await
+    }
+
+    pub async fn close(self) -> crate::Result<()> {
+        if let Some(bytes) = self.downloaded {
+            let _ = bytes.close().await;
+        }
+        self.resource.close().await
+    }
+}
+
+pub async fn check(options: Option<&CheckOptions>) -> crate::Result<Option<Update>> {
+    let metadata: Option<UpdateMetadata> = match options {
+        Some(options) => ipc::invoke("plugin:updater|check", options).await?,
+        None => ipc::invoke_args("plugin:updater|check").await?,
+    };
+    Ok(metadata.map(|metadata| Update {
+        resource: Resource::from_rid(metadata.rid as u32),
+        current_version: metadata.current_version,
+        version: metadata.version,
+        date: metadata.date,
+        body: metadata.body,
+        raw_json: metadata.raw_json,
+        downloaded: None,
+    }))
 }
