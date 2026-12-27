@@ -1,65 +1,102 @@
 :root {
   --sl-font: "IBM Plex Sans", "Avenir Next", "Segoe UI", sans-serif;
   --sl-font-mono: "IBM Plex Mono", ui-monospace, monospace;
-  --sl-color-accent-low: #3a2418;
-  --sl-color-accent: #e36a2e;
-  --sl-color-accent-high: #ffd7bf;
-  --sl-color-white: #f6efe6;
-  --sl-color-gray-1: #efe4d6;
-  --sl-color-gray-2: #cbbba8;
-  --sl-color-gray-3: #8d7968;
-  --sl-color-gray-4: #4a3b32;
-  --sl-color-gray-5: #2a211c;
-  --sl-color-gray-6: #1c1613;
-  --sl-color-black: #120e0c;
-  --sl-color-bg: #120e0c;
-  --sl-color-bg-nav: #181310;
-  --sl-color-bg-sidebar: #161210;
-  --sl-color-hairline-light: #3a2d26;
-  --sl-color-hairline: #2c221c;
+  --sl-color-accent-low: #1c4f47;
+  --sl-color-accent: #3e8e7e;
+  --sl-color-accent-high: #e4eeea;
+  --sl-color-white: #e4eeea;
+  --sl-color-gray-1: #e4eeea;
+  --sl-color-gray-2: #a9cdb8;
+  --sl-color-gray-3: #7eae9c;
+  --sl-color-gray-4: #2f6d61;
+  --sl-color-gray-5: #1d5249;
+  --sl-color-gray-6: #18443d;
+  --sl-color-black: #0d2c28;
+  --sl-color-bg: #123b36;
+  --sl-color-bg-nav: #0f332f;
+  --sl-color-bg-sidebar: #0f332f;
+  --sl-color-hairline-light: #2a645b;
+  --sl-color-hairline: #1e4e47;
+  --sl-content-width: 48rem;
+  --sl-sidebar-width: 18rem;
+  --sl-nav-height: 4.25rem;
+  --sl-nav-pad-x: 1.35rem;
+  --sl-nav-pad-y: 0.85rem;
+  --sl-content-pad-x: 1.5rem;
 }
 
 :root[data-theme='light'] {
-  --sl-color-accent-low: #ffd8c4;
-  --sl-color-accent: #c24e18;
-  --sl-color-accent-high: #4a2414;
-  --sl-color-white: #241811;
-  --sl-color-gray-1: #3a2a22;
-  --sl-color-gray-2: #5c4638;
-  --sl-color-gray-3: #8a6d5a;
-  --sl-color-gray-4: #d9c7b6;
-  --sl-color-gray-5: #f3e7da;
-  --sl-color-gray-6: #faf4ee;
-  --sl-color-black: #fffaf5;
-  --sl-color-bg: #fffaf5;
-  --sl-color-bg-nav: #fff7f0;
-  --sl-color-bg-sidebar: #fff7f0;
-  --sl-color-hairline-light: #eadccf;
-  --sl-color-hairline: #e4d3c4;
+  --sl-color-accent-low: #a9cdb8;
+  --sl-color-accent: #3e8e7e;
+  --sl-color-accent-high: #123b36;
+  --sl-color-white: #123b36;
+  --sl-color-gray-1: #123b36;
+  --sl-color-gray-2: #1d5249;
+  --sl-color-gray-3: #3e8e7e;
+  --sl-color-gray-4: #a9cdb8;
+  --sl-color-gray-5: #d5e6de;
+  --sl-color-gray-6: #edf4f1;
+  --sl-color-black: #f7fbf9;
+  --sl-color-bg: #e4eeea;
+  --sl-color-bg-nav: #f4f8f6;
+  --sl-color-bg-sidebar: #f4f8f6;
+  --sl-color-hairline-light: #c5ddd2;
+  --sl-color-hairline: #a9cdb8;
 }
 
 header.header {
   border-bottom: 1px solid var(--sl-color-hairline);
+  backdrop-filter: blur(16px);
 }
 
-.hero {
-  background:
-    radial-gradient(900px 420px at 10% -10%, rgba(227, 106, 46, 0.28), transparent 60%),
-    radial-gradient(700px 380px at 90% 0%, rgba(243, 230, 212, 0.08), transparent 55%);
+.main-frame {
+  padding-bottom: 3rem;
+}
+
+.content-panel {
+  padding-block: 1.75rem 3.5rem;
+}
+
+.sl-markdown-content {
+  line-height: 1.65;
+}
+
+.sl-markdown-content > :first-child {
+  margin-top: 0;
+}
+
+.sl-markdown-content h1 {
+  margin-bottom: 0.85rem;
+  letter-spacing: -0.03em;
+}
+
+.sl-markdown-content h2 {
+  margin-top: 2.6rem;
+  margin-bottom: 0.75rem;
+  letter-spacing: -0.02em;
+}
+
+.sl-markdown-content h3 {
+  margin-top: 1.85rem;
+  margin-bottom: 0.45rem;
+  font-size: 1.05rem;
+}
+
+.sl-markdown-content p,
+.sl-markdown-content ul,
+.sl-markdown-content ol {
+  margin-block: 0.8rem;
 }
 
 .sl-markdown-content code:not(:where(.code-block code)) {
   border-color: var(--sl-color-hairline-light);
-}
-
-:root {
-  --sl-content-width: 50rem;
-  --sl-sidebar-width: 17.5rem;
+  padding: 0.12em 0.35em;
 }
 
 .sl-markdown-content pre {
+  margin-block: 1.15rem;
   border: 1px solid var(--sl-color-hairline-light);
-  border-radius: 0.7rem;
+  border-radius: 0.85rem;
 }
 
 .sl-markdown-content pre code {
@@ -70,17 +107,125 @@ header.header {
 .sl-markdown-content table {
   font-size: 0.92rem;
   line-height: 1.45;
+  margin-block: 1.25rem;
+}
+
+.sl-markdown-content :where(th, td) {
+  padding: 0.62rem 0.8rem;
 }
 
 .sl-markdown-content th {
   white-space: nowrap;
 }
 
-.sl-markdown-content h2 {
-  margin-top: 2.2rem;
+.sidebar-content {
+  padding-top: 0.85rem;
+  padding-bottom: 2rem;
 }
 
-.sl-markdown-content h3 {
-  margin-top: 1.75rem;
-  font-size: 1.05rem;
+.sidebar-content a {
+  border-radius: 0.45rem;
+}
+
+/* Splash hero is a two-column grid even with no image. Collapse it. */
+[data-has-hero] {
+  --sl-content-width: 68rem;
+}
+
+[data-has-hero] .content-panel {
+  padding-top: 0;
+  padding-bottom: 4.5rem;
+}
+
+[data-has-hero] .hero {
+  display: block;
+  max-width: 44rem;
+  padding: clamp(3.4rem, 8vw, 6rem) 0 clamp(1.4rem, 3vw, 2.2rem);
+  background:
+    radial-gradient(640px 280px at 0% 0%, rgba(62, 142, 126, 0.34), transparent 70%),
+    radial-gradient(420px 220px at 80% 20%, rgba(169, 205, 184, 0.16), transparent 70%);
+}
+
+[data-has-hero] .hero .stack,
+[data-has-hero] .hero .copy {
+  align-items: flex-start;
+  text-align: start;
+  gap: 1.05rem;
+}
+
+[data-has-hero] .hero h1 {
+  margin: 0;
+  max-width: none;
+  font-size: clamp(3rem, 7vw, 4.8rem);
+  font-weight: 600;
+  letter-spacing: -0.05em;
+  line-height: 0.94;
+}
+
+[data-has-hero] .hero .tagline {
+  max-width: 34rem;
+  margin: 0;
+  font-size: 1.14rem;
+  line-height: 1.6;
+}
+
+[data-has-hero] .hero .actions {
+  justify-content: flex-start;
+  gap: 0.7rem 1rem;
+  margin-top: 0.45rem;
+}
+
+[data-has-hero] .hero .sl-link-button {
+  border-radius: 999px;
+  padding-inline: 1.15rem;
+}
+
+[data-has-hero] .sl-markdown-content {
+  margin-top: 0.5rem;
+}
+
+[data-has-hero] .sl-markdown-content h2 {
+  margin-top: 2.4rem;
+  margin-bottom: 0.35rem;
+  font-size: 1.35rem;
+}
+
+[data-has-hero] .card-grid {
+  gap: 0.9rem;
+  margin-block: 0.4rem 0.2rem;
+}
+
+[data-has-hero] .card {
+  border-radius: 1rem;
+  padding: 1.25rem 1.3rem 1.35rem;
+  background:
+    linear-gradient(180deg, rgba(62, 142, 126, 0.16), transparent 46%),
+    var(--sl-color-black);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
+[data-has-hero] .card .title {
+  font-size: 1.02rem;
+  letter-spacing: -0.02em;
+}
+
+[data-has-hero] .card .body {
+  color: var(--sl-color-gray-2);
+  line-height: 1.55;
+}
+
+[data-has-hero] .sl-link-card {
+  border-radius: 1rem;
+  padding: 1.05rem 1.15rem;
+  border-color: var(--sl-color-hairline-light);
+  background: var(--sl-color-bg-nav);
+}
+
+[data-has-hero] .sl-link-card:hover {
+  border-color: var(--sl-color-accent);
+}
+
+[data-has-hero] .sl-markdown-content > p:last-child {
+  margin-top: 2rem;
+  color: var(--sl-color-gray-2);
 }
