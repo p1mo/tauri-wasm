@@ -63,10 +63,12 @@ Details, including what to delete: [Migrate](https://p1mo.github.io/tauri-wasm/m
 ## Tests
 
 ```sh
-wasm-pack test --node --features e2e
+sh scripts/e2e.sh
 ```
 
-That suite calls every module through a fake `__TAURI_INTERNALS__`. It does not open a window. [`.github/workflows/e2e.yml`](.github/workflows/e2e.yml) runs it on push to `main`, same as docs.
+That builds [e2e/](e2e) and opens it. The webview calls this crate through the real `__TAURI_INTERNALS__`, then the process exits 0 or 1. [`.github/workflows/e2e.yml`](.github/workflows/e2e.yml) runs it on push to `main`, same as docs. Dialogs and `opener` are registered and not clicked, because they would block a headless run.
+
+`wasm-pack test --node --features e2e` is the fake-IPC contract check. It is not the end-to-end run.
 
 ## API
 

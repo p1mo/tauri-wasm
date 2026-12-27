@@ -1,8 +1,9 @@
 /target
-Cargo.lock
-
-node_modules
-package-lock.json
-
-.DS_Store
-.idea
+docs/node_modules
+docs/dist
+docs/.astro
+**/*.rs.bk
+e2e/dist
+e2e/src-tauri/target
+e2e/src-tauri/gen
+e2e/e2e-report.txt

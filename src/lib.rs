@@ -15,7 +15,7 @@
 //! }
 //! ```
 
-mod ipc;
+pub mod ipc;
 mod types;
 
 pub use ipc::{
@@ -140,7 +140,10 @@ impl From<wasm_bindgen::JsValue> for Error {
     }
 }
 
-/// Drives every public module through a fake `__TAURI_INTERNALS__`.
-/// Run it with `wasm-pack test --node --features e2e`.
+/// Contract test. A fake `__TAURI_INTERNALS__` checks command names and payload
+/// shapes. The real end-to-end run is the Tauri app in `e2e/`, started with
+/// `scripts/e2e.sh`.
+///
+/// Run the contract test with `wasm-pack test --node --features e2e`.
 #[cfg(all(test, target_arch = "wasm32", feature = "e2e"))]
 mod e2e;

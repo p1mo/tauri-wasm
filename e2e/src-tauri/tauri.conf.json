@@ -1,0 +1,43 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "tauri-wasm-e2e",
+  "version": "0.2.0",
+  "identifier": "rs.tauri.wasm.e2e",
+  "build": {
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "title": "tauri-wasm e2e",
+        "width": 800,
+        "height": 600
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": false
+  },
+  "plugins": {
+    "cli": {
+      "description": "tauri-wasm end to end",
+      "args": [
+        {
+          "name": "flag",
+          "short": "f",
+          "description": "unused"
+        }
+      ]
+    },
+    "updater": {
+      "dangerousInsecureTransportProtocol": true,
+      "endpoints": ["http://127.0.0.1:17321/update.json"],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEUyRQplMmU="
+    }
+  }
+}

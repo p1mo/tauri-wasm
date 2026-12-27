@@ -2,6 +2,7 @@
 
 use serde::Serialize;
 use serde_json::Value;
+use std::collections::BTreeMap;
 
 use crate::ipc::Channel;
 
@@ -22,8 +23,11 @@ impl HttpMethod {
     }
 }
 
-fn transfer_id() -> u32 {
-    (js_sys::Math::random() * (u32::MAX as f64)) as u32
+fn headers_map(headers: &[(String, String)]) -> BTreeMap<&str, &str> {
+    headers
+        .iter()
+        .map(|(key, value)| (key.as_str(), value.as_str()))
+        .collect()
 }
 
 pub async fn upload<F>(
@@ -37,13 +41,13 @@ where
     F: FnMut(Value) + 'static,
 {
     let progress = Channel::new(on_progress)?;
+    let headers = headers_map(headers);
     #[derive(Serialize)]
     struct Args<'a> {
-        id: u32,
         url: &'a str,
         #[serde(rename = "filePath")]
         file_path: &'a str,
-        headers: Vec<(String, String)>,
+        headers: BTreeMap<&'a str, &'a str>,
         method: &'a str,
         #[serde(rename = "onProgress")]
         on_progress: &'a str,
@@ -51,10 +55,9 @@ where
     crate::ipc::invoke(
         "plugin:upload|upload",
         &Args {
-            id: transfer_id(),
             url,
             file_path,
-            headers: headers.to_vec(),
+            headers,
             method: method.as_str(),
             on_progress: progress.token(),
         },
@@ -73,13 +76,13 @@ where
     F: FnMut(Value) + 'static,
 {
     let progress = Channel::new(on_progress)?;
+    let headers = headers_map(headers);
     #[derive(Serialize)]
     struct Args<'a> {
-        id: u32,
         url: &'a str,
         #[serde(rename = "filePath")]
         file_path: &'a str,
-        headers: Vec<(String, String)>,
+        headers: BTreeMap<&'a str, &'a str>,
         #[serde(rename = "onProgress")]
         on_progress: &'a str,
         #[serde(skip_serializing_if = "Option::is_none")]
@@ -88,10 +91,9 @@ where
     crate::ipc::invoke_void(
         "plugin:upload|download",
         &Args {
-            id: transfer_id(),
             url,
             file_path,
-            headers: headers.to_vec(),
+            headers,
             on_progress: progress.token(),
             body,
         },

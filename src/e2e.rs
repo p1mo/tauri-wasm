@@ -866,11 +866,14 @@ async fn api_and_plugins_round_trip() {
     );
     expect(
         "move",
-        crate::plugin::positioner::move_window("TopRight").await,
+        crate::plugin::positioner::move_window(crate::plugin::positioner::Position::TopRight).await,
     );
     expect(
         "move constrained",
-        crate::plugin::positioner::move_window_constrained("TrayCenter").await,
+        crate::plugin::positioner::move_window_constrained(
+            crate::plugin::positioner::Position::Center,
+        )
+        .await,
     );
     expect(
         "tray state",
