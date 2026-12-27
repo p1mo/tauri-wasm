@@ -1,33 +1,46 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
+import { satteri } from '@astrojs/markdown-satteri';
 
 const base = process.env.DOCS_BASE ?? '/tauri-wasm';
+const prefix = base.endsWith('/') ? base.slice(0, -1) : base;
+
+function withBase(value) {
+  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith(`${prefix}/`) || value === prefix) {
+    return value;
+  }
+  return prefix + value;
+}
 
 /** Root-absolute markdown links skip Astro's base. Prefix them. */
-function rehypeDocsBase() {
-  const prefix = base.endsWith('/') ? base.slice(0, -1) : base;
-  return (tree) => {
-    walk(tree);
-  };
-  function walk(node) {
-    if (!node || typeof node !== 'object') return;
-    if (node.type === 'element' && node.properties) {
+function docsBasePlugin() {
+  const visit = (node, ctx) => {
+    if (node.properties) {
       for (const key of ['href', 'src']) {
-        const value = node.properties[key];
-        if (typeof value === 'string' && value.startsWith('/') && !value.startsWith(`${prefix}/`) && value !== prefix) {
-          node.properties[key] = prefix + value;
-        }
+        const next = withBase(node.properties[key]);
+        if (next !== node.properties[key]) ctx.setProperty(node, key, next);
       }
     }
-    for (const child of node.children || []) walk(child);
-  }
+    for (const attr of node.attributes || []) {
+      if (attr.type !== 'mdxJsxAttribute') continue;
+      if (attr.name !== 'href' && attr.name !== 'src') continue;
+      const next = withBase(attr.value);
+      if (next !== attr.value) ctx.setAttribute(node, attr.name, next);
+    }
+  };
+  return {
+    name: 'docs-base',
+    element: { filter: ['a', 'img', 'link', 'script', 'source'], visit },
+    mdxJsxFlowElement: { filter: ['a', 'img', 'LinkCard'], visit },
+    mdxJsxTextElement: { filter: ['a', 'img', 'LinkCard'], visit },
+  };
 }
 
 export default defineConfig({
   site: 'https://p1mo.github.io',
   base,
   markdown: {
-    rehypePlugins: [rehypeDocsBase],
+    processor: satteri({ hastPlugins: [docsBasePlugin()] }),
   },
   integrations: [
     starlight({
@@ -68,8 +81,8 @@ export default defineConfig({
             { label: 'Migrate', slug: 'migrate' },
           ],
         },
-        { label: 'API', autogenerate: { directory: 'api' } },
-        { label: 'Plugins', autogenerate: { directory: 'plugins' } },
+        { label: 'API', items: [{ autogenerate: { directory: 'api' } }] },
+        { label: 'Plugins', items: [{ autogenerate: { directory: 'plugins' } }] },
       ],
     }),
   ],

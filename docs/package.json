@@ -8,8 +8,14 @@
     "preview": "astro preview --host 0.0.0.0 --port 8080"
   },
   "dependencies": {
-    "@astrojs/starlight": "^0.36.1",
-    "astro": "^5.16.0",
-    "sharp": "^0.34.4"
+    "@astrojs/markdown-satteri": "^0.5.1",
+    "@astrojs/starlight": "^0.43.4",
+    "astro": "^7.5.3",
+    "sharp": "^0.35.6"
+  },
+  "overrides": {
+    "css-select": "7.0.0",
+    "css-what": "8.1.0",
+    "domutils": "4.1.2"
   }
 }
